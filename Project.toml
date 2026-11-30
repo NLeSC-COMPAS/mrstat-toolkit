@@ -1,8 +1,7 @@
-# Julia workspace: one shared Manifest.toml for all Julia projects.
-[workspace]
-projects = [
-    "julia/NeuralBloch.jl",
-    "julia/NeuralBloch.jl/test",
-    "julia/NeuralBloch.jl/scripts",
-    "julia/NeuralBloch.jl/dev",
-]
+# The environment of recon.jl
+[deps]
+YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
+
+[compat]
+YAML = "0.4"
+julia = "1.12"
