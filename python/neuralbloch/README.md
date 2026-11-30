@@ -10,7 +10,7 @@ The surrogate model is implemented in PyTorch, while Bloch simulations for data 
 
 ### `config/`
 
-Contains all configuration files.
+Contains all configuration files. The packages of the repository share this directory, so it is in the repository root (`../../config`). Run the commands from `python/neuralbloch` and add `--config-dir ../../config`. The paths in the files are relative to the directory where you run the command.
 
 - **experiment.yaml** – experiment-wide settings (random seed, device and output paths)
 - **data.yaml** – dataset generation settings (number of samples and sequence parameters)
@@ -186,7 +186,7 @@ The task checks the checkpoint and the ONNX models before it writes. It stops if
 
 A model release is a GitHub release with the tag `model-<family>-v<version>` and one file: the release file of step 6. To publish a model, do these steps:
 
-1. Set `MODEL_FAMILY` and `MODEL_VERSION` in `config/export.yaml`. Then commit and push.
+1. Set `MODEL_FAMILY` and `MODEL_VERSION` in `../../config/export.yaml`. Then commit and push.
 2. Do steps 5 and 6. Keep the sha256 and the `gh release create` command that step 6 prints.
 3. Create the release with this command, or in the GitHub web interface. In the web interface, create the tag at the commit that the card records, not at `main`. Attach the release file. Publish a pre-release version (`-beta.1`) as a pre-release. Do not mark other versions as latest.
 4. Make sure that the sha256 of the published file is the printed sha256.
@@ -195,7 +195,7 @@ CAUTION: Do not change a published file, because users can pin its sha256. To co
 
 ## Configuration
 
-All settings are stored in the `config/` directory. Hyperparameters can be modified without changing the source code.
+All settings are stored in the `config/` directory of the repository root. Hyperparameters can be modified without changing the source code.
 
 ## Development
 

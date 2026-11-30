@@ -14,6 +14,7 @@ Tools for MR-STAT: the NeuralBloch surrogate model of Bloch simulations and the 
 
 ```
 mrstat-toolkit/
+├── config/                 # Configuration that the packages share
 ├── python/
 │   └── neuralbloch/        # Train and export the surrogate model (PyTorch)
 ├── julia/
