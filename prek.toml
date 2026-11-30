@@ -31,7 +31,7 @@ hooks = [
 [[repos]]
 repo = "https://github.com/fredrikekre/runic-pre-commit"
 rev = "v2.2.0"
-hooks = [{ id = "runic", files = "^recon\\.jl$" }]
+hooks = [{ id = "runic", files = "^(recon\\.jl$|julia/SurrogateHub\\.jl/)" }]
 
 # Formatting of the TOML files, without the files that Julia writes.
 [[repos]]

@@ -1,0 +1,9 @@
+[deps]
+SurrogateHub = "299e9b08-07bd-4c16-ae6c-f1fb269fe8cf"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+SurrogateHub = { path = ".." }
+
+[compat]
+Test = "1"
