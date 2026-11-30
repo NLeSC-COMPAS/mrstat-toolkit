@@ -22,7 +22,8 @@ mrstat-toolkit/
 ├── external/
 │   └── MRSTAT.jl/          # MR-STAT reconstruction (git submodule)
 ├── pyproject.toml          # uv workspace
-└── Project.toml            # Julia workspace
+├── Project.toml            # Julia environment of recon.jl
+└── recon.jl                # Read the configs
 ```
 
 Each package has its own README with the requirements and the usage:
