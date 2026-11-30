@@ -2,5 +2,9 @@ name = "SurrogateHub"
 uuid = "299e9b08-07bd-4c16-ae6c-f1fb269fe8cf"
 version = "0.1.0"
 
+[deps]
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+
 [compat]
+SHA = "0.7"
 julia = "1.12"
