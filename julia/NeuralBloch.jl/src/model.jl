@@ -35,10 +35,10 @@ const SCHEMA_MAJOR = 1
 
 # The targets: what the model can calculate. Each target has its own ONNX model
 # and engine.
-#   signal_and_derivatives  signal, ∂T₁, ∂T₂   (upstream FCModel.forward)
-#   signal                  signal             (FCModel.forward_signal)
-#   coefficients            coefficients       (FCModel.forward_coefficients)
-const TARGETS = (:signal_and_derivatives, :signal, :coefficients)
+#   signal_and_derivs  signal, ∂T₁, ∂T₂   (upstream FCModel.forward)
+#   signal             signal             (FCModel.forward_signal)
+#   coeffs             coeffs             (FCModel.forward_coeffs)
+const TARGETS = (:signal_and_derivs, :signal, :coeffs)
 
 # Throw an ArgumentError if `target` is not a target.
 checktarget(target::Symbol) = target in TARGETS || throw(ArgumentError(
@@ -99,8 +99,8 @@ The fields of a `Model` hold the data of the card:
   `v"0.1.0-beta.1"`.
 - `ntr`: the readouts for each voxel.
 - `rank`: the signal basis coefficients for each voxel.
-- `onnx` and `sha256`: one for each target (`signal_and_derivatives`,
-  `signal`, `coefficients`).
+- `onnx` and `sha256`: one for each target (`signal_and_derivs`,
+  `signal`, `coeffs`).
 - `files`: the card and all the files that it names, relative to `dir`.
 - `domain`: the training ranges of T1, T2 and B1. `constraint`: the domain
   constraint.

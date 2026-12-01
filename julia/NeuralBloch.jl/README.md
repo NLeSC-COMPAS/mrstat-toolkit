@@ -149,7 +149,7 @@ p = (T₁ = CuArray(Float32[1.0, 0.8, 2.0]),
 # 3. Predict into new arrays. The target says what to compute.
 out = predict(engine, p)                                # (; signal, ∂T₁, ∂T₂), each 600×3
 sig = predict(engine, p; target = :signal)              # (; signal) only, much faster
-coef = predict(engine, p; target = :coefficients)       # (; coefficients), 16×3
+coef = predict(engine, p; target = :coeffs)       # (; coeffs), 16×3
 signal = Array(out.signal)                              # Copy to the CPU. This waits for the GPU.
 
 # 4. Or predict into the existing arrays again and again.
@@ -171,7 +171,7 @@ Notes:
   They are the coordinates of the signal in the rank-16 basis of the network.
   The bundle does not include the basis.
 - `predict!` calculates what its outputs ask for: `(; signal, ∂T₁, ∂T₂)` in
-  any order, `(; signal)` or `(; coefficients)`.
+  any order, `(; signal)` or `(; coeffs)`.
 - The input can be any object with the properties `T₁`, `T₂` and `B₁`.
 - For more information about a function, use the Julia help, for example
   `?predict!`.

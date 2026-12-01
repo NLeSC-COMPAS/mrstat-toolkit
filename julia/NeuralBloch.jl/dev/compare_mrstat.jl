@@ -33,7 +33,7 @@ ours = Engine(model)
 pred = predict(ours, gpu_voxels(v))
 
 theirs = TensorRT.Handle(MRSTAT_ENGINE)
-io = resolve_io(TensorRT.tensors(theirs), :signal_and_derivatives; model.ntr, model.rank)
+io = resolve_io(TensorRT.tensors(theirs), :signal_and_derivs; model.ntr, model.rank)
 X = CuArray(Float32.(permutedims(hcat(v.T₁, v.T₂, v.B₁))))       # (3, N): the engine's x
 outs = (signal = CuMatrix{ComplexF32}(undef, model.ntr, N), ∂T₁ = CuMatrix{ComplexF32}(undef, model.ntr, N),
         ∂T₂ = CuMatrix{ComplexF32}(undef, model.ntr, N))
