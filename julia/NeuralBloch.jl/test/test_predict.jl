@@ -20,7 +20,7 @@ end
 voxels(N; seed = 1) = map(CuArray, voxels_cpu(N; seed))
 
 const ENGINES = Dict{NTuple{3,Int},Any}()
-engine(; batch = (1, 14400, 40000)) = get!(() -> Engine(; batch), ENGINES, batch)
+engine(; batch = (1, 14400, 40000)) = get!(() -> Engine(MODEL; batch), ENGINES, batch)
 
 sentinel(::Type{T}, dims::Integer...) where {T} = fill!(CuMatrix{T}(undef, dims...), T(NaN))
 sentinel(dims::Integer...) = sentinel(ComplexF32, dims...)
@@ -33,7 +33,7 @@ const SETS = (signal_and_derivs = ((:signal, :∂T₁, :∂T₂), ComplexF32, 60
               coeffs = ((:coeffs,), Float32, 16))
 
 tier(:T0, "predict: model metadata and checkdomain") do
-    m = Model()
+    m = MODEL
     @test ntr(m) == 600
     @test rank(m) == 16
     @test domain(m) == (T₁ = (0.1, 6.0), T₂ = (0.01, 2.0), B₁ = (0.5, 1.5))
@@ -92,7 +92,7 @@ end
 
 tier(:T0, "predict: Engine refuses bad settings before it looks at the system") do
     for batch in ((0, 1, 2), (10, 5, 20))
-        err = @test_throws ArgumentError Engine(; batch)
+        err = @test_throws ArgumentError Engine(MODEL; batch)
         @test occursin("1 ≤ min ≤ opt ≤ max", sprint(showerror, err.value))
     end
 end
@@ -102,8 +102,8 @@ tier(:T2, "predict: engine metadata") do
     @test ntr(e) == 600
     @test rank(e) == 16
     @test batchprofile(e) == (min = 1, opt = 14400, max = 40000)
-    @test domain(e) == domain(Model())
-    @test sequence(e) == sequence(Model())
+    @test domain(e) == domain(MODEL)
+    @test sequence(e) == sequence(MODEL)
     @test isopen(e)
     @test keys(e.targets) == TARGETS
     @test occursin("NTR 600, rank 16", sprint(show, e))
@@ -126,7 +126,7 @@ tier(:T2, "predict: an engine that does not match the card") do
     # target, with its sha256: Model accepts it, but the signal engine has
     # two outputs too many. Engine must refuse it, and close the TensorRT
     # handles that it opened before the check (≈ 440 MiB of GPU memory each).
-    m = Model()
+    m = MODEL
     swap(s) = replace(s, "onnx = \"model_signal.onnx\"" => "onnx = \"model.onnx\"",
                       m.sha256.signal => m.sha256.signal_and_derivs)
     mktempdir() do dir
@@ -396,7 +396,7 @@ end
 
 tier(:T2, "predict: tf32 reaches the builder of each engine") do
     settings = TensorRT.BuildSettings(; batch = (1, 64, 1000), tf32 = true)
-    e = Engine(; settings.batch, tf32 = true)
+    e = Engine(MODEL; settings.batch, tf32 = true)
     for target in TARGETS
         path = TensorRT.build(e.model.onnx[target]; settings)  # from the cache that Engine filled
         @test TensorRT.read_manifest(dirname(path))["info"]["tf32"] == true
@@ -411,7 +411,7 @@ tier(:T2, "predict: the garbage collector releases an engine that is not closed"
     # Without a reference, the engine (≈ 480 MiB of TensorRT memory) is
     # garbage. The finalizers of its handles must release it.
     function use_and_drop()
-        e = Engine()
+        e = Engine(MODEL)
         predict(e, voxels(8))
         synchronize()
         return CUDACore.free_memory()
@@ -429,7 +429,7 @@ tier(:T2, "predict: the garbage collector releases an engine that is not closed"
 end
 
 tier(:T2, "predict: close") do
-    e = Engine(; batch = (1, 64, 1000))
+    e = Engine(MODEL; batch = (1, 64, 1000))
     p = voxels(8)
     for target in TARGETS
         predict(e, p; target)
@@ -459,7 +459,7 @@ tier(:T2, "predict: close races predict! and close") do
     p = (T₁ = CuArray(fill(1f0, N)), T₂ = CuArray(fill(0.1f0, N)), B₁ = CuArray(fill(1f0, N)))
     seen = Set{String}()
     for round in 1:10
-        e = Engine(; batch = (1, 64, 1000))
+        e = Engine(MODEL; batch = (1, 64, 1000))
         out = outputs(e, N; target = NeuralBloch.TARGETS[mod1(round, 3)])
         running = Threads.@spawn try
             while true

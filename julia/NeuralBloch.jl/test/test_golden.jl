@@ -13,10 +13,10 @@ using TOML: TOML
 
 tier(:T2, "golden: predictions against stored EPG values") do
     golden = TOML.parsefile(joinpath(@__DIR__, "golden.toml"))
-    model = Model()
+    model = MODEL
     stored, bound = "$(golden["family"]) v$(golden["version"])", "$(model.family) v$(model.version)"
     if stored != bound
-        @error "test/golden.toml is for $stored, but Artifacts.toml binds $bound. " *
+        @error "test/golden.toml is for $stored, but test/golden_data has $bound. " *
                "Run scripts/golden.jl, and examine the NMAE that it gives."
         @test stored == bound
         return
