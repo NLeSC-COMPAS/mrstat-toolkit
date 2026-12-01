@@ -1,32 +1,24 @@
-# Read the configs, print them and ask the surrogate-hub for a model.
+# Log the signature of the configs.
 #
-#   julia --project=. recon.jl [CONFIG_DIR]
-#
-# CONFIG_DIR defaults to config/ next to this file.
+#   julia --project=. recon.jl
 
-using YAML
+using SurrogateHub: SurrogateHub
 
 const CONFIG_DIR = joinpath(@__DIR__, "config")
+const DATA = joinpath(CONFIG_DIR, "data.yaml")
+const EXPERIMENT = joinpath(CONFIG_DIR, "experiment.yaml")
+const EXPORT = joinpath(CONFIG_DIR, "export.yaml")
+const MODEL = joinpath(CONFIG_DIR, "model.yaml")
+const TESTING = joinpath(CONFIG_DIR, "testing.yaml")
+const TRAINING = joinpath(CONFIG_DIR, "training.yaml")
 
-"Return the configs in `dir`, by file name without the extension."
-function load_configs(dir)
-    files = filter(endswith(".yaml"), readdir(dir; join = true))
-    isempty(files) && error("No .yaml files in $dir")
-    return Dict(splitext(basename(file))[1] => YAML.load_file(file) for file in files)
+const CONFIGS = [DATA, EXPERIMENT, EXPORT, MODEL, TESTING, TRAINING]
+
+function main()
+    # Not inside @info, because it hides errors
+    signature = SurrogateHub.signature(CONFIGS)
+    @info "Signature of the configs" signature
+    return signature
 end
 
-"Ask the surrogate-hub for a model that fits `configs`. Return `nothing` if it has none."
-function get_surrogate(configs)
-    # Placeholder until the surrogate-hub exists (#23)
-    @warn "The surrogate-hub does not exist yet, so there is no model"
-    return nothing
-end
-
-function main(args)
-    length(args) <= 1 || error("usage: recon.jl [CONFIG_DIR]")
-    configs = load_configs(isempty(args) ? CONFIG_DIR : only(args))
-    YAML.write(stdout, configs)
-    return get_surrogate(configs)
-end
-
-main(ARGS)
+main()
