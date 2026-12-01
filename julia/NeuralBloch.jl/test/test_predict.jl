@@ -459,7 +459,7 @@ tier(:T2, "predict: close races predict! and close") do
     p = (T₁ = CuArray(fill(1f0, N)), T₂ = CuArray(fill(0.1f0, N)), B₁ = CuArray(fill(1f0, N)))
     seen = Set{String}()
     for round in 1:10
-        e = Engine(MODEL; batch = (1, 64, 1000))
+        e = Engine(Model($(repr(BUNDLE))); batch = (1, 64, 1000))
         out = outputs(e, N; target = NeuralBloch.TARGETS[mod1(round, 3)])
         running = Threads.@spawn try
             while true
