@@ -14,9 +14,19 @@ CONFIG_DIR = Path(__file__).parents[4] / "config"
 def test_load_config_returns_a_validated_config() -> None:
     config = load_config(CONFIG_DIR)
     assert isinstance(config, Config)
-    assert config.data.model_dump(mode="json") == yaml.safe_load(
-        (CONFIG_DIR / "data.yaml").read_text()
-    )
+    data = yaml.safe_load((CONFIG_DIR / "data.yaml").read_text())
+    for key in ("rf_angle_file", "rf_phase_file"):
+        data[key] = str(CONFIG_DIR / data[key])
+    assert config.data.model_dump(mode="json") == data
+
+
+def test_load_config_finds_the_rf_files_from_any_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    data = load_config(CONFIG_DIR).data
+    assert data.rf_angle_file.is_file()
+    assert data.rf_phase_file.is_file()
 
 
 def test_load_config_refuses_a_bad_value(config_dir: Path) -> None:

@@ -32,18 +32,14 @@ def julia_data_generation() -> None:
 
 
 @pytest.fixture
-def julia_config_dir(
-    tmp_path: Path, pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch
-) -> Path:
+def julia_config_dir(tmp_path: Path, pytestconfig: pytest.Config) -> Path:
     """A copy of config/ for a small data generation, in tmp_path.
 
     The Julia code reads the configuration keys by name, so the copy keeps all
     keys and values of config/. Only the sizes are smaller, and the datasets
     and the outputs are in tmp_path. The RF tables stay the tables of the
-    repository, with paths relative to python/neuralbloch.
+    repository, with absolute paths.
     """
-    # The RF table paths are relative, so pytest can run from any folder
-    monkeypatch.chdir(pytestconfig.rootpath)
     shared_config_dir = pytestconfig.rootpath.parents[1] / "config"
     config = load_config(shared_config_dir).model_dump(mode="json")
     config["experiment"].update(
