@@ -60,8 +60,9 @@ length(ARGS) == 1 || error("usage: julia --project=scripts scripts/validate.jl B
 
 NeuralBloch.versioninfo()
 model = Model(only(ARGS))
+println("\nmodel: ", model, " from ", model.provenance["upstream"])
 engine = Engine(model)
-println("\nengine: ", engine)
+println("engine: ", engine)
 
 # --- accuracy ------------------------------------------------------------------------
 

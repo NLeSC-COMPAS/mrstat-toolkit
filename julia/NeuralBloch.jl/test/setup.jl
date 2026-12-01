@@ -57,6 +57,7 @@ const ONNX = MODEL.onnx.signal_and_derivs
 function edited_bundle(edit, dir; version = "0.1.0-beta.1", files = identity)
     b = joinpath(dir, "bundle")
     cp(BUNDLE, b)
+    chmod(b, 0o755; recursive = true)      # Pkg installs read-only files, and cp keeps the mode
     card = joinpath(b, "model_card.toml")
     original = read(card, String)
     line = r"^version = \"[^\"]*\""m
