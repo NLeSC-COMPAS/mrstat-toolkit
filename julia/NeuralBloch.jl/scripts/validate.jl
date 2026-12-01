@@ -1,6 +1,6 @@
 # Validation of NeuralBloch.jl on this machine: a report, not a test.
 #
-#     julia --project=scripts scripts/validate.jl
+#     julia --project=scripts scripts/validate.jl BUNDLE_DIR
 #
 # Three checks (plan.md, "Definition of done"), each reported PASS or FAIL;
 # the exit code is 1 if any fails:
@@ -56,10 +56,13 @@ end
 verdicts = Pair{String,Bool}[]
 verdict!(name, ok) = (push!(verdicts, name => ok); ok ? "PASS" : "FAIL")
 
+length(ARGS) == 1 || error("usage: julia --project=scripts scripts/validate.jl BUNDLE_DIR")
+
 NeuralBloch.versioninfo()
-model = Model()
+model = Model(only(ARGS))
+println("\nmodel: ", model, " from ", model.provenance["upstream"])
 engine = Engine(model)
-println("\nengine: ", engine)
+println("engine: ", engine)
 
 # --- accuracy ------------------------------------------------------------------------
 
@@ -113,22 +116,22 @@ end
 # --- speed ------------------------------------------------------------------------------
 
 println("\n== speed: median ms per call (device synchronized after each)")
-println("   ", rpad("N", 8), rpad("predict!", 11), rpad("signal", 9), rpad("coefficients", 14),
+println("   ", rpad("N", 8), rpad("predict!", 11), rpad("signal", 9), rpad("coeffs", 14),
         rpad("engine alone", 14), rpad("host µs", 10), "MRSTAT's predict! (appendix A: graph replay)")
 appendix_a = Dict(10000 => 1.03, 14400 => 1.30, 40000 => 3.43)
 for n in (1000, 10000, 14400, 40000)
     q = gpu_voxels(evaluation_set(model, n; seed = n))
     outs = NamedTuple{TARGETS}(map(target -> outputs(engine, n; target), TARGETS))
     ms = map(out -> latency(() -> predict!(out, engine, q)), outs)      # columns 2 to 4, in order
-    full = outs.signal_and_derivatives
+    full = outs.signal_and_derivs
     submit = host_submission(() -> predict!(full, engine, q))
     predict!(full, engine, q)                                  # binds this batch; then the run alone
-    t_engine = latency(() -> NeuralBloch.TensorRT.run!(engine.targets.signal_and_derivatives.handle))
+    t_engine = latency(() -> NeuralBloch.TensorRT.run!(engine.targets.signal_and_derivs.handle))
     @printf("   %-8d%-11.3f%-9.3f%-14.3f%-14.3f%-10.1f%s\n", n, values(ms)..., t_engine, submit,
             haskey(appendix_a, n) ? @sprintf("%.2f", appendix_a[n]) : "—")
     if n == 14400
-        @printf("   at 14400 voxels: %.3f ms against a target of %.2f ms   %s\n", ms.signal_and_derivatives,
-                LATENCY_TARGET_MS, verdict!("speed", ms.signal_and_derivatives ≤ LATENCY_TARGET_MS))
+        @printf("   at 14400 voxels: %.3f ms against a target of %.2f ms   %s\n", ms.signal_and_derivs,
+                LATENCY_TARGET_MS, verdict!("speed", ms.signal_and_derivs ≤ LATENCY_TARGET_MS))
     end
 end
 

@@ -2,7 +2,7 @@
 # Julia only: fake engine descriptions, array *types* and plain numbers stand
 # in for engines and GPU arrays.
 
-using NeuralBloch: BundleError, publicname, cardname, resolve_io, input_problem, output_problem,
+using NeuralBloch: BundleError, TARGETS, publicname, cardname, resolve_io, input_problem, output_problem,
                    layout_problem, overlap_problem, batch_problem, alignment, checkinputs, checkoutputs,
                    targetof, outputlayout
 using NeuralBloch.TensorRT: TensorInfo
@@ -11,14 +11,14 @@ using CUDACore: CuArray, CuMatrix, CuVector, DeviceMemory
 x_info(; name = "x", input = true, eltype = Float32, shape = [-1, 3]) =
     TensorInfo(name, input, eltype, shape, input ? ([1, 3], [14400, 3], [40000, 3]) : (Int[], Int[], Int[]))
 out_info(name; eltype = Float32, shape = [-1, 600, 2]) = TensorInfo(name, false, eltype, shape, (Int[], Int[], Int[]))
-const GOOD = [x_info(), out_info("signal"), out_info("dT1"), out_info("dT2")]   # signal_and_derivatives
+const GOOD = [x_info(), out_info("signal"), out_info("dT1"), out_info("dT2")]   # signal_and_derivs
 const SIGNAL = [x_info(), out_info("signal")]
-const COEFFICIENTS = [out_info("coefficients"; shape = [-1, 16]), x_info()]
-resolve(tensors, target = :signal_and_derivatives) = resolve_io(tensors, target; ntr = 600, rank = 16)
+const COEFFICIENTS = [out_info("coeffs"; shape = [-1, 16]), x_info()]
+resolve(tensors, target = :signal_and_derivs) = resolve_io(tensors, target; ntr = 600, rank = 16)
 
 tier(:T0, "io: names") do
     for (ascii, unicode) in ("T1" => :T₁, "T2" => :T₂, "B1" => :B₁, "signal" => :signal,
-                             "dT1" => :∂T₁, "dT2" => :∂T₂, "coefficients" => :coefficients)
+                             "dT1" => :∂T₁, "dT2" => :∂T₂, "coeffs" => :coeffs)
         @test publicname(ascii) === unicode
         @test cardname(unicode) == ascii
     end
@@ -26,13 +26,19 @@ tier(:T0, "io: names") do
     @test_throws ArgumentError cardname(:T₃)
 end
 
+# Issue 30. The last target is the one of the coefficients.
+tier(:T0, "io: an engine with the output name of the Python export is accepted") do
+    tensors = [out_info("coeffs"; shape = [-1, 16]), x_info()]
+    @test values(resolve(tensors, last(TARGETS))) == (1, 0)
+end
+
 tier(:T0, "io: engine against card") do
     @test resolve(GOOD) == (x = 0, signal = 1, ∂T₁ = 2, ∂T₂ = 3)
     @test resolve(GOOD[[4, 2, 1, 3]]) == (x = 2, signal = 1, ∂T₁ = 3, ∂T₂ = 0)
     @test resolve(SIGNAL, :signal) == (x = 0, signal = 1)
-    @test resolve(COEFFICIENTS, :coefficients) == (x = 1, coefficients = 0)
+    @test resolve(COEFFICIENTS, :coeffs) == (x = 1, coeffs = 0)
     broken = (  # per target: engine description => words the BundleError must contain
-        signal_and_derivatives = [
+        signal_and_derivs = [
             GOOD[1:3] => "no output dT2",
             [GOOD; out_info("extra")] => "unexpected tensor extra",
             [x_info(input = false); GOOD[2:4]] => "no input x",
@@ -48,17 +54,17 @@ tier(:T0, "io: engine against card") do
             GOOD => "unexpected tensor dT1",                                # the full engine, as the signal's
             [x_info(); out_info("signal"; shape = [-1, 600])] => "signal has shape (-1, 600)",
         ],
-        coefficients = [
-            SIGNAL => "no output coefficients",
-            [x_info(); out_info("coefficients"; shape = [-1, 15])] => "coefficients has shape (-1, 15)",
-            [x_info(); out_info("coefficients"; shape = [-1, 16, 2])] => "coefficients has shape (-1, 16, 2)",
-            [x_info(); out_info("coefficients"; shape = [-1, 16], eltype = Float16)] => "coefficients is Float16",
+        coeffs = [
+            SIGNAL => "no output coeffs",
+            [x_info(); out_info("coeffs"; shape = [-1, 15])] => "coeffs has shape (-1, 15)",
+            [x_info(); out_info("coeffs"; shape = [-1, 16, 2])] => "coeffs has shape (-1, 16, 2)",
+            [x_info(); out_info("coeffs"; shape = [-1, 16], eltype = Float16)] => "coeffs is Float16",
             [COEFFICIENTS; out_info("signal")] => "unexpected tensor signal",
         ],
     )
-    expected = (signal_and_derivatives = "outputs signal, dT1 and dT2, Float32 (batch, 600, 2)",
+    expected = (signal_and_derivs = "outputs signal, dT1 and dT2, Float32 (batch, 600, 2)",
                 signal = "output signal, Float32 (batch, 600, 2)",
-                coefficients = "output coefficients, Float32 (batch, 16)")
+                coeffs = "output coeffs, Float32 (batch, 16)")
     for (target, cases) in pairs(broken), (tensors, words) in cases
         err = @test_throws BundleError resolve(tensors, target)
         msg = sprint(showerror, err.value)
@@ -149,12 +155,12 @@ tier(:T0, "io: inputs and outputs as a whole") do
     check(out) = checkoutputs(out, 3, outputlayout(targetof(out), 600, 16)...)
     err = @test_throws ArgumentError check((; signal = cpu))
     @test occursin("out.signal is a Matrix{ComplexF32} in CPU memory", sprint(showerror, err.value))
-    err = @test_throws ArgumentError check((; coefficients = zeros(Float32, 16, 3)))
-    @test occursin("out.coefficients is a Matrix{Float32} in CPU memory", sprint(showerror, err.value))
+    err = @test_throws ArgumentError check((; coeffs = zeros(Float32, 16, 3)))
+    @test occursin("out.coeffs is a Matrix{Float32} in CPU memory", sprint(showerror, err.value))
     for bad in ((; ∂T₁ = cpu), (; signal = cpu, ∂T₁ = cpu), (; signal = cpu, ∂T₁ = cpu, ∂T₂ = cpu, extra = cpu),
-                (; signal = cpu, coefficients = cpu), (; coefficients = cpu, ∂T₁ = cpu, ∂T₂ = cpu))
+                (; signal = cpu, coeffs = cpu), (; coeffs = cpu, ∂T₁ = cpu, ∂T₂ = cpu))
         err = @test_throws ArgumentError check(bad)
-        @test occursin("(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coefficients)", sprint(showerror, err.value))
+        @test occursin("(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coeffs)", sprint(showerror, err.value))
     end
     err = @test_throws ArgumentError check(cpu)                       # not a NamedTuple
     @test occursin("out must be a NamedTuple", sprint(showerror, err.value))
@@ -163,12 +169,12 @@ end
 tier(:T0, "io: each output set's target and layout") do
     A = zeros(Float32, 1, 1)
     @test targetof((; signal = A)) === :signal
-    @test targetof((signal = A, ∂T₁ = A, ∂T₂ = A)) === :signal_and_derivatives
-    @test targetof((∂T₂ = A, signal = A, ∂T₁ = A)) === :signal_and_derivatives   # any order
-    @test targetof((; coefficients = A)) === :coefficients
+    @test targetof((signal = A, ∂T₁ = A, ∂T₂ = A)) === :signal_and_derivs
+    @test targetof((∂T₂ = A, signal = A, ∂T₁ = A)) === :signal_and_derivs   # any order
+    @test targetof((; coeffs = A)) === :coeffs
     @test_throws ArgumentError targetof((; signal = A, ∂T₁ = A))
-    @test outputlayout(:signal_and_derivatives, 600, 16) == outputlayout(:signal, 600, 16) == (600, ComplexF32)
-    @test outputlayout(:coefficients, 600, 16) == (16, Float32)
+    @test outputlayout(:signal_and_derivs, 600, 16) == outputlayout(:signal, 600, 16) == (600, ComplexF32)
+    @test outputlayout(:coeffs, 600, 16) == (16, Float32)
     err = @test_throws ArgumentError outputlayout(:derivatives, 600, 16)
-    @test occursin("target must be :signal_and_derivatives, :signal or :coefficients", sprint(showerror, err.value))
+    @test occursin("target must be :signal_and_derivs, :signal or :coeffs", sprint(showerror, err.value))
 end

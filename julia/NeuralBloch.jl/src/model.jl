@@ -1,10 +1,8 @@
 # L2: the model bundle. The bundle has an ONNX model for each target, the card,
 # and the RF tables of the sequence that the network was trained on. The
-# export_bundle script of NeuralBloch writes the bundle, and NeuralBloch
-# publishes it as a release. Pkg installs the release with this package as an
-# artifact (Artifacts.toml). This package does not change the bundle. The card
-# (model_card.toml) uses ASCII names (T1, dT1, …). io.jl changes them to the
-# names of the public API.
+# export_bundle script of NeuralBloch writes the bundle. This package does not
+# change the bundle. The card (model_card.toml) uses ASCII names (T1, dT1, …).
+# io.jl changes them to the names of the public API.
 
 """
     BundleError(msg)
@@ -35,10 +33,10 @@ const SCHEMA_MAJOR = 1
 
 # The targets: what the model can calculate. Each target has its own ONNX model
 # and engine.
-#   signal_and_derivatives  signal, ∂T₁, ∂T₂   (upstream FCModel.forward)
-#   signal                  signal             (FCModel.forward_signal)
-#   coefficients            coefficients       (FCModel.forward_coefficients)
-const TARGETS = (:signal_and_derivatives, :signal, :coefficients)
+#   signal_and_derivs  signal, ∂T₁, ∂T₂   (upstream FCModel.forward)
+#   signal             signal             (FCModel.forward_signal)
+#   coeffs             coeffs             (FCModel.forward_coeffs)
+const TARGETS = (:signal_and_derivs, :signal, :coeffs)
 
 # Throw an ArgumentError if `target` is not a target.
 checktarget(target::Symbol) = target in TARGETS || throw(ArgumentError(
@@ -67,14 +65,11 @@ const PRERELEASE_PART = "(?:$NUMBER|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 const SEMVER = Regex("\\A$NUMBER\\.$NUMBER\\.$NUMBER(?:-$PRERELEASE_PART(?:\\.$PRERELEASE_PART)*)?\\z")
 
 """
-    Model(dir = the fisp600-rank16 artifact)
+    Model(dir)
 
 A NeuralBloch model bundle: `dir/model_card.toml` and the files that it
-names, which are an ONNX model for each target and the RF tables. If you do
-not give `dir`, `Model` uses the `fisp600-rank16` bundle that the
-Artifacts.toml of this package binds. Pkg downloads this bundle from the
-NeuralBloch release when it installs the package. `Model` reads all other
-bundles, for example your own export, from their directory.
+names, which are an ONNX model for each target and the RF tables. The
+`export_bundle` script of NeuralBloch writes the bundle.
 
 `Model` checks all of the bundle:
 
@@ -99,8 +94,8 @@ The fields of a `Model` hold the data of the card:
   `v"0.1.0-beta.1"`.
 - `ntr`: the readouts for each voxel.
 - `rank`: the signal basis coefficients for each voxel.
-- `onnx` and `sha256`: one for each target (`signal_and_derivatives`,
-  `signal`, `coefficients`).
+- `onnx` and `sha256`: one for each target (`signal_and_derivs`,
+  `signal`, `coeffs`).
 - `files`: the card and all the files that it names, relative to `dir`.
 - `domain`: the training ranges of T1, T2 and B1. `constraint`: the domain
   constraint.
@@ -164,8 +159,8 @@ function field(card, path, table, key, ::Type{T}) where {T}
 end
 
 # Return the path of a file that the card names. The name is relative to the
-# bundle, and the file must be in the bundle. Pkg installs only the bundle,
-# thus a file outside it is not on the computer of a user.
+# bundle, and the file must be in the bundle: a copy of the bundle must be
+# complete.
 function bundlefile(dir, path, table, key, name)
     outside() = throw(BundleError(
         "$path: [$table] $key names $name, which is outside the bundle; names are relative to $dir"))
@@ -200,7 +195,7 @@ function familyrank(family)
     return length(ranks) == 1 ? parse(Int, ranks[1]) : nothing
 end
 
-function Model(dir::AbstractString = artifact"neuralbloch_fisp600_rank16")
+function Model(dir::AbstractString)
     dir = abspath(dir)
     isdir(dir) || throw(BundleError("$dir does not exist"))
     path = joinpath(dir, CARD)

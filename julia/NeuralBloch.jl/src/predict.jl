@@ -21,12 +21,12 @@ struct Target{IO<:NamedTuple}
     input::CuArray{Float32,2,DeviceMemory}       # (3, max): [T₁; T₂; B₁] per voxel, the engine's x
 end
 
-const Targets = @NamedTuple{signal_and_derivatives::Target{@NamedTuple{x::Int, signal::Int, ∂T₁::Int, ∂T₂::Int}},
+const Targets = @NamedTuple{signal_and_derivs::Target{@NamedTuple{x::Int, signal::Int, ∂T₁::Int, ∂T₂::Int}},
                             signal::Target{@NamedTuple{x::Int, signal::Int}},
-                            coefficients::Target{@NamedTuple{x::Int, coefficients::Int}}}
+                            coeffs::Target{@NamedTuple{x::Int, coeffs::Int}}}
 
 """
-    Engine(model = Model(); batch = (1, 14400, 40000), tf32 = false)
+    Engine(model; batch = (1, 14400, 40000), tf32 = false)
 
 The TensorRT engines of the model for the GPU of the calling task, one engine
 for each target, ready for [`predict!`](@ref). The targets are the signal and
@@ -65,7 +65,7 @@ mutable struct Engine
     const lock::ReentrantLock
 end
 
-function Engine(model::Model = Model(); batch = (1, 14400, 40000), tf32::Bool = false)
+function Engine(model::Model; batch = (1, 14400, 40000), tf32::Bool = false)
     settings = TensorRT.BuildSettings(; batch, tf32)
     sys = TensorRT.detect()
     # Build all the engines before you open one: an open execution context
@@ -134,7 +134,7 @@ ntr(e::Engine) = ntr(e.model)
 """
     rank(model_or_engine) -> Int
 
-The basis coefficients for each voxel: the rows of the `coefficients` output.
+The basis coefficients for each voxel: the rows of the `coeffs` output.
 This is the rank of the low-rank representation of the signal (`NB_signal`
 upstream).
 """
@@ -174,16 +174,16 @@ sequence(e::Engine) = sequence(e.model)
 # --- predicting ---------------------------------------------------------------------
 
 """
-    outputs(engine, N; target = :signal_and_derivatives)
+    outputs(engine, N; target = :signal_and_derivs)
 
 New output arrays for a batch of `N` voxels, for one target:
 
-- `:signal_and_derivatives`: `(; signal, ∂T₁, ∂T₂)`, each an `(NTR, N)`
+- `:signal_and_derivs`: `(; signal, ∂T₁, ∂T₂)`, each an `(NTR, N)`
   `CuMatrix{ComplexF32}`;
 - `:signal`: `(; signal)`, an `(NTR, N)` `CuMatrix{ComplexF32}`;
-- `:coefficients`: `(; coefficients)`, a `(rank, N)` `CuMatrix{Float32}`.
+- `:coeffs`: `(; coeffs)`, a `(rank, N)` `CuMatrix{Float32}`.
 """
-function outputs(engine::Engine, N::Integer; target::Symbol = :signal_and_derivatives)
+function outputs(engine::Engine, N::Integer; target::Symbol = :signal_and_derivs)
     rows, E = outputlayout(target, engine.model.ntr, engine.model.rank)
     names = map(publicname, OUTPUTS[target])
     return NamedTuple{names}(map(_ -> CuMatrix{E}(undef, rows, N), names))
@@ -207,7 +207,7 @@ engine, which calculates only that set.
     proton density, and ∂T₁ and ∂T₂ in physical units (per second), not
     scaled.
   - `(; signal)`: the same signal.
-  - `(; coefficients)`: a `(rank, N)` `CuMatrix{Float32}`, indexed
+  - `(; coeffs)`: a `(rank, N)` `CuMatrix{Float32}`, indexed
     `[coefficient, voxel]`. These are the coordinates of the signal in the
     low-rank basis of the model (see [`NeuralBloch.rank`](@ref)). The bundle
     does not include the basis.
@@ -249,12 +249,12 @@ function predict!(out, engine::Engine, p)
 end
 
 """
-    predict(engine, p; target = :signal_and_derivatives)
+    predict(engine, p; target = :signal_and_derivs)
 
 [`predict!`](@ref) into new [`outputs`](@ref) for `target`:
-`:signal_and_derivatives`, `:signal` or `:coefficients`.
+`:signal_and_derivs`, `:signal` or `:coeffs`.
 """
-function predict(engine::Engine, p; target::Symbol = :signal_and_derivatives)
+function predict(engine::Engine, p; target::Symbol = :signal_and_derivs)
     m = engine.model
     N = checkcall(engine, p, alignment(outputlayout(target, m.ntr, m.rank)...))
     return predict!(outputs(engine, N; target), engine, p)
@@ -276,7 +276,7 @@ end
 # method for each output set, with the names written out. A map over the names
 # allocates for the set of three outputs.
 bind!(h, io, out::NamedTuple{(:signal,)}) = TensorRT.set_address!(h, io.signal, devptr(out.signal))
-bind!(h, io, out::NamedTuple{(:coefficients,)}) = TensorRT.set_address!(h, io.coefficients, devptr(out.coefficients))
+bind!(h, io, out::NamedTuple{(:coeffs,)}) = TensorRT.set_address!(h, io.coeffs, devptr(out.coeffs))
 function bind!(h, io, out::NamedTuple)                                   # (; signal, ∂T₁, ∂T₂), any order
     TensorRT.set_address!(h, io.signal, devptr(out.signal))
     TensorRT.set_address!(h, io.∂T₁, devptr(out.∂T₁))
@@ -357,24 +357,12 @@ within(::Type, lo, hi, vmin, vmax) = lo ≤ vmin && vmax ≤ hi
 """
     NeuralBloch.versioninfo([io])
 
-Show what NeuralBloch uses on this machine: the model, the cache, and the
-system prerequisites (the TensorRT libraries and headers, the CUDA headers,
-g++, the GPU). For each missing item, it shows the apt or dnf command that
-installs it. If the model is not installed or not correct, the report shows
-the error and continues.
+Show what NeuralBloch uses on this machine: the cache, and the system
+prerequisites (the TensorRT libraries and headers, the CUDA headers, g++, the
+GPU). For each missing item, it shows the apt or dnf command that installs it.
 """
 function versioninfo(io::IO = stdout)
     println(io, "NeuralBloch ", pkgversion(@__MODULE__))
-    # The report continues without the model: a bundle that is not correct or
-    # not installed (Artifacts throws an ErrorException) is a problem to show.
-    model = try
-        m = Model()
-        "$(m.family) v$(m.version) in $(m.dir) (NTR $(m.ntr), rank $(m.rank), $(m.provenance["upstream"]))"
-    catch err
-        err isa InterruptException && rethrow()
-        sprint(showerror, err)
-    end
-    println(io, "  model: ", model)
     println(io, "  cache: ", TensorRT.cache_root(), "\n")
     TensorRT.versioninfo(io)
 end

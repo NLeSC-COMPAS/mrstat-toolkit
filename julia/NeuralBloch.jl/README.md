@@ -10,11 +10,8 @@ computes only that.
 The trained network comes as a model bundle. The bundle has an ONNX file for
 each of these three predictions, the RF tables of the training sequence, and
 a card that describes them. The `export_bundle` script of NeuralBloch writes
-the bundle, and NeuralBloch publishes it as a release. Pkg downloads the
-bundle when it installs the package. The model is `fisp600-rank16` version
-0.1.0-beta.1. Its training domain is T₁ from 0.1 to 6 s, T₂ from 0.01 to 2 s
-with T₂ < T₁, and B₁ from 0.5 to 1.5. On your machine, the package does these
-steps automatically:
+the bundle. The package does not install a bundle. On your machine, the
+package does these steps automatically:
 
 1. **Compile.** g++ compiles the C++ code of the package (`csrc/`) against
    your TensorRT. This occurs one time for each TensorRT version.
@@ -114,14 +111,23 @@ Pkg.add(url = "/path/to/NeuralBloch.jl")
 Pkg.add("CUDACore")
 ```
 
-`Pkg.add` also downloads the model (approximately 1.1 MB) from the
-NeuralBloch release
-[`model-fisp600-rank16-v0.1.0-beta.1`](https://github.com/NLeSC-COMPAS/NeuralBloch/releases/tag/model-fisp600-rank16-v0.1.0-beta.1),
-and checks it against the hashes in `Artifacts.toml`. After that, the package
-does not need the network. If your GPU nodes do not have internet access, run
-`Pkg.add` (or `Pkg.instantiate`) on a login node that shares the Julia depot.
-To use a different model bundle, for example your own export, give its
-directory: `Engine(Model("/path/to/bundle"))`.
+After that, the package does not need the network. If your GPU nodes do not
+have internet access, run `Pkg.add` (or `Pkg.instantiate`) on a login node
+that shares the Julia depot.
+
+You also need a model bundle. To generate it, run these commands in
+[`python/neuralbloch`](../../python/neuralbloch/README.md). The training needs
+an NVIDIA GPU.
+
+```sh
+uv run neuralbloch generate
+uv run neuralbloch train
+uv run neuralbloch export-onnx
+uv run neuralbloch export-bundle
+```
+
+The last command writes the bundle to `outputs/bundle`. Give this folder to
+`Model`.
 
 ## Quick start
 
@@ -132,7 +138,7 @@ using NeuralBloch, CUDACore
 
 # 1. Make the engine. The first time, this compiles the C++ code and builds
 #  the engines. After that, it uses the cache.
-engine = Engine()
+engine = Engine(Model("/path/to/bundle"))
 
 # Optional: check the model
 NeuralBloch.ntr(engine)             # 600 readouts for each voxel
@@ -149,7 +155,7 @@ p = (T₁ = CuArray(Float32[1.0, 0.8, 2.0]),
 # 3. Predict into new arrays. The target says what to compute.
 out = predict(engine, p)                                # (; signal, ∂T₁, ∂T₂), each 600×3
 sig = predict(engine, p; target = :signal)              # (; signal) only, much faster
-coef = predict(engine, p; target = :coefficients)       # (; coefficients), 16×3
+coef = predict(engine, p; target = :coeffs)       # (; coeffs), 16×3
 signal = Array(out.signal)                              # Copy to the CPU. This waits for the GPU.
 
 # 4. Or predict into the existing arrays again and again.
@@ -171,7 +177,7 @@ Notes:
   They are the coordinates of the signal in the rank-16 basis of the network.
   The bundle does not include the basis.
 - `predict!` calculates what its outputs ask for: `(; signal, ∂T₁, ∂T₂)` in
-  any order, `(; signal)` or `(; coefficients)`.
+  any order, `(; signal)` or `(; coeffs)`.
 - The input can be any object with the properties `T₁`, `T₂` and `B₁`.
 - For more information about a function, use the Julia help, for example
   `?predict!`.
@@ -190,7 +196,8 @@ On an RTX 2080 Ti, `predict!` takes these times:
 | 14400 | 1.28 ms | 0.29 ms | 0.13 ms |
 | 40000 | 3.47 ms | 0.79 ms | 0.37 ms |
 
-To measure on your machine, use `scripts/validate.jl`.
+These values are for `fisp600-rank16` version 0.1.0-beta.1. To measure a
+model on your machine, use `scripts/validate.jl`.
 
 ## Development
 
@@ -203,62 +210,25 @@ julia --project -e 'using Pkg; Pkg.test()'
 The tests skip the parts that the machine cannot run, for example the GPU
 tests. Set `NEURALBLOCH_TEST_ALL=1` to make each skip a failure.
 
-### Adopt a new model
+### Replace the golden data
 
-NeuralBloch publishes each model as a release with the tag
-`model-<family>-v<version>`. The release has one file:
-`neuralbloch-model-<family>-v<version>.tar.gz`. This package uses only the
-model that `Artifacts.toml` binds. A new release does not change this package.
+The tests use the model bundle in `test/golden_data`. To replace it, do these
+steps:
 
-To adopt a new model, do these steps:
-
-1. Download the release file. For example, for `fisp600-rank16` version
-   0.1.0-beta.2:
-
-   ```sh
-   curl -LO https://github.com/NLeSC-COMPAS/NeuralBloch/releases/download/model-fisp600-rank16-v0.1.0-beta.2/neuralbloch-model-fisp600-rank16-v0.1.0-beta.2.tar.gz
-   ```
-
-   If the release is not available, use the file in `outputs/` of
-   NeuralBloch. The task `uv run run.py export_bundle` writes this file.
-
-2. Bind the file:
-
-   ```sh
-   julia --project dev/bind_bundle.jl neuralbloch-model-fisp600-rank16-v0.1.0-beta.2.tar.gz
-   ```
-
-   The script calculates the two hashes of the file. If the depot does not
-   have the contents of the file, Pkg installs the file and checks the two
-   hashes. Then the script writes the entry of the family in
-   `Artifacts.toml`. If the file does not obey the rules in
-   [Versions and families](#versions-and-families), the script does not
-   change `Artifacts.toml`.
-
-3. Update the values that change with the model:
+1. Set a new `model_version` in `python/neuralbloch/config/export.yaml`.
+2. Commit all changes, because the card records the commit. Then generate a
+   bundle (refer to [Installation](#installation)).
+3. Replace the contents of `test/golden_data` with the contents of
+   `outputs/bundle`.
+4. Update the values that change with the model:
 
    | File | Values |
    |---|---|
-   | `test/test_model.jl` | Version, ONNX hashes, domain, and `upstream` (the NeuralBloch commit) |
+   | `test/test_model.jl` | Version, ONNX hashes, domain, `upstream` (the commit) and `checkpoint_epoch` |
    | `test/test_predict.jl` | Domain |
-   | `scripts/validate.jl` | Accuracy thresholds for the new version. First, measure the model with `scripts/validate.jl`. |
-   | `test/golden.toml` | Write it again with `julia --project=scripts scripts/golden.jl`. Make sure that the NMAE it gives is near the NMAE of `scripts/validate.jl`. |
-   | `README.md` | Version, domain, release link, and "Accuracy and speed" |
-   | `dev/NOTES.md` | A record of the model, its file and its measurements |
+   | `test/golden.toml` | Write it again with `julia --project=scripts scripts/golden.jl`. This needs a GPU and TensorRT. |
 
-4. Run the tests with `NEURALBLOCH_TEST_ALL=1`. Then run `scripts/validate.jl`.
-
-5. If the release is not available, publish the file without changes. Refer
-   to "Publish a model release" in the README of NeuralBloch. Before you
-   upload the file, make sure that its sha256 is the same as the sha256 in
-   `Artifacts.toml`.
-
-   CAUTION: Do not run `export_bundle` again after step 2. A new export can
-   write a different file, for example because the card records the commit
-   of NeuralBloch.
-
-6. Push the commits after the release is available. Before that time, users
-   and the CI cannot install a commit that binds the file.
+5. Run the tests with `NEURALBLOCH_TEST_ALL=1`.
 
 ### Versions and families
 
@@ -276,33 +246,4 @@ The parts of the version have these meanings:
 - MINOR: new weights or a larger domain.
 - MAJOR: 0 until the family is stable.
 
-After a change of the card schema MAJOR, `Artifacts.toml` can bind a bundle
-that this NeuralBloch does not read. Then `bind_bundle.jl` cannot check the
-rules, and refuses the new file. To replace that bundle, add
-`--replace-unreadable` before the file name. The script then checks only that
-the version is higher.
-
 A model with different readouts, rank or sequence is a new family.
-`bind_bundle.jl` adds a new entry for this family, but `Model()` continues to
-read `fisp600-rank16`. To change the default family, change the default of
-`Model` in `src/model.jl` (`artifact"neuralbloch_<family>"`). Then update the
-tests and this README.
-
-CAUTION: Do not remove or replace the file of a published release. Each
-commit that binds the file downloads it. To correct a model, publish a new
-version.
-
-`bind_bundle.jl` does not bind a second file to a version that
-`Artifacts.toml` binds. This rule protects the published versions. To replace
-the file of a version that is not published, do these steps:
-
-1. Bind the new file into an empty file. Keep the name of the release file:
-   the script refuses a file with a different name.
-
-   ```sh
-   rm -f /tmp/Artifacts.toml
-   julia --project dev/bind_bundle.jl /path/to/neuralbloch-model-<family>-v<version>.tar.gz /tmp/Artifacts.toml
-   ```
-
-2. In `Artifacts.toml`, replace the entry of the family with the entry from
-   `/tmp/Artifacts.toml`.

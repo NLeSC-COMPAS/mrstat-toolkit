@@ -525,8 +525,7 @@ def check_bundle(bundle_dir: str | Path) -> dict[str, Any]:
 
 
 # Each family version is published as a GitHub release of this repository. The
-# release has one file, the tarball of the bundle. dev/bind_bundle.jl in
-# NeuralBloch.jl makes the download URL from the same two names.
+# release has one file, the tarball of the bundle.
 
 
 def release_tag(family: str, version: str) -> str:
@@ -775,9 +774,7 @@ def export_bundle(export_config: ExportConfig, pt_file_path: Path) -> None:
     print(
         f"\nWrote its release file {tarball} ({tarball.stat().st_size:,} bytes), "
         f"sha256 {sha256}. Nothing was published. To publish it, push "
-        f"{commit[:7]}, bind the file in "
-        "NeuralBloch.jl (julia --project dev/bind_bundle.jl FILE) and run its "
-        "tests, then create the release:\n\n"
+        f"{commit[:7]}, then create the release:\n\n"
         + shlex.join(release_command(parsed, tarball, sha256))
     )
     for warning in warnings:

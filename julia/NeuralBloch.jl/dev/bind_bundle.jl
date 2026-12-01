@@ -1,3 +1,6 @@
+# Not in use: this package no longer reads an artifact, thus an entry that this
+# script writes has no effect. Do not commit one.
+#
 # Bind a model release file as the artifact of this package for its model
 # family. The export_bundle script of NeuralBloch writes the release file.
 #
@@ -139,8 +142,7 @@ function main(args; stdout::IO = Base.stdout, stderr::IO = Base.stderr)
         end
         return refuse("$toml binds its contents as $entry from a different file: ",
                       join(("$(get(d, "url", "?")) (sha256 $(get(d, "sha256", "?")))" for d in downloads), ", "),
-                      ". This file has sha256 $sha. Use the file of the release. To replace the file of a ",
-                      "version that is not published, see \"Versions and families\" in the README.")
+                      ". This file has sha256 $sha. Use the file of the release.")
     elseif bound === nothing
         println(stdout, "Adding family $(new.family) to $toml as $entry.")
     else

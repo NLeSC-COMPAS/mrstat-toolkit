@@ -14,9 +14,9 @@
 #   signal        output, (batch, NTR, 2): (Re, Im) on the last axis;
 #   dT1           output, (batch, NTR, 2): ∂signal/∂T₁ per second;
 #   dT2           output, (batch, NTR, 2): ∂signal/∂T₂ per second;
-#   coefficients  output, (batch, rank): the basis coefficients of the signal.
-# signal_and_derivatives has signal, dT1 and dT2. signal has signal.
-# coefficients has coefficients.
+#   coeffs        output, (batch, rank): the basis coefficients of the signal.
+# signal_and_derivs has signal, dT1 and dT2. signal has signal.
+# coeffs has coeffs.
 #
 # The engine file records its tensors (names, dtypes, shapes), but not the
 # model that they come from. `Engine` calls `resolve_io` one time for each
@@ -32,7 +32,7 @@
 # copies of p.T₁, p.T₂ and p.B₁.
 
 const NAMES = ("T1" => :T₁, "T2" => :T₂, "B1" => :B₁, "signal" => :signal, "dT1" => :∂T₁, "dT2" => :∂T₂,
-               "coefficients" => :coefficients)
+               "coeffs" => :coeffs)
 
 """
     publicname(ascii) -> Symbol
@@ -61,16 +61,16 @@ const INPUT = "x"
 const FEATURES = (:T₁, :T₂, :B₁)                   # the rows of x, in order
 
 # The outputs of each target, with their names in the engine.
-const OUTPUTS = (signal_and_derivatives = ("signal", "dT1", "dT2"), signal = ("signal",),
-                 coefficients = ("coefficients",))
+const OUTPUTS = (signal_and_derivs = ("signal", "dT1", "dT2"), signal = ("signal",),
+                 coeffs = ("coeffs",))
 
 """
     resolve_io(tensors, target; ntr, rank) -> (; x, outputs...)
 
 Check the engine I/O of one target against the contract, and return the
 location of each tensor. `tensors` is what the engine tells about itself
-(`TensorRT.tensors`). `target` is `:signal_and_derivatives`, `:signal` or
-`:coefficients`. `ntr` and `rank` are the readouts and the basis coefficients
+(`TensorRT.tensors`). `target` is `:signal_and_derivs`, `:signal` or
+`:coeffs`. `ntr` and `rank` are the readouts and the basis coefficients
 for each voxel, from the model card.
 
 The contract: only the input `x` and the outputs of the target, all Float32.
@@ -79,10 +79,10 @@ The shapes are in the row-major order of TensorRT (-1 is the dynamic batch):
 | tensor         | direction | shape          | meaning                    | in the targets                       |
 |:---------------|:----------|:---------------|:---------------------------|:-------------------------------------|
 | `x`            | input     | `(-1, 3)`      | `[T₁, T₂, B₁]` of a voxel  | all                                  |
-| `signal`       | output    | `(-1, ntr, 2)` | (Re, Im) per readout       | `signal_and_derivatives`, `signal`   |
-| `dT1`          | output    | `(-1, ntr, 2)` | ∂signal/∂T₁ per second     | `signal_and_derivatives`             |
-| `dT2`          | output    | `(-1, ntr, 2)` | ∂signal/∂T₂ per second     | `signal_and_derivatives`             |
-| `coefficients` | output    | `(-1, rank)`   | basis coefficients of the signal | `coefficients`                 |
+| `signal`       | output    | `(-1, ntr, 2)` | (Re, Im) per readout       | `signal_and_derivs`, `signal`   |
+| `dT1`          | output    | `(-1, ntr, 2)` | ∂signal/∂T₁ per second     | `signal_and_derivs`             |
+| `dT2`          | output    | `(-1, ntr, 2)` | ∂signal/∂T₂ per second     | `signal_and_derivs`             |
+| `coeffs`       | output    | `(-1, rank)`   | basis coefficients of the signal | `coeffs`                 |
 
 Returns the 0-based TensorRT index of `x` and of each output of the target,
 with the public names as keys (`dT1` is `∂T₁`). The function finds the
@@ -242,7 +242,7 @@ function overlap_problem(names::Tuple, addresses::Tuple, nbytes::Integer)
     return nothing
 end
 
-const OUTPUT_SETS = "(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coefficients)"
+const OUTPUT_SETS = "(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coeffs)"
 
 """
     targetof(out) -> Symbol
@@ -255,10 +255,10 @@ the target, the engine and the layout of a `predict!` call at compile time
 (the test "no allocations after warm-up" shows it).
 """
 targetof(::NamedTuple{(:signal,)}) = :signal
-targetof(::NamedTuple{(:coefficients,)}) = :coefficients
+targetof(::NamedTuple{(:coeffs,)}) = :coeffs
 function targetof(out::NamedTuple)
     names = keys(out)
-    length(names) == 3 && :signal in names && :∂T₁ in names && :∂T₂ in names && return :signal_and_derivatives
+    length(names) == 3 && :signal in names && :∂T₁ in names && :∂T₂ in names && return :signal_and_derivs
     throw(ArgumentError("out must be $OUTPUT_SETS, not a NamedTuple with keys $names"))
 end
 targetof(out) = throw(ArgumentError("out must be a NamedTuple, $OUTPUT_SETS, not a $(typeof(out))"))
@@ -272,7 +272,7 @@ coefficients.
 """
 function outputlayout(target::Symbol, ntr::Integer, rank::Integer)
     checktarget(target)
-    return target === :coefficients ? (Int(rank), Float32) : (Int(ntr), ComplexF32)
+    return target === :coeffs ? (Int(rank), Float32) : (Int(ntr), ComplexF32)
 end
 
 address(A::CuArray) = UInt(pointer(A))

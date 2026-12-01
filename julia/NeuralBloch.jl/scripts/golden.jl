@@ -1,6 +1,6 @@
 # The golden values of test/test_golden.jl: the EPG reference for some voxels,
-# for the model that Artifacts.toml binds. Run this script again after you
-# bind a new model (README, "Adopt a new model"):
+# for the model in test/golden_data. Run this script again after you replace
+# that model:
 #
 #     julia --project=scripts scripts/golden.jl
 #
@@ -21,7 +21,7 @@ const VOXELS = 8
 const SEED = 8
 const EACH = 25                      # every 25th readout: 24 of the 600
 
-model = Model()
+model = Model(joinpath(@__DIR__, "..", "test", "golden_data"))
 # Float32 values, as the engine reads them, written as Float64 in the file.
 v = map(x -> Float64.(Float32.(x)), evaluation_set(model, VOXELS; seed = SEED))
 ref = epg(model, v)

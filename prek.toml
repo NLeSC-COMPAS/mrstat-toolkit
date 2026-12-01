@@ -49,7 +49,7 @@ hooks = [
   { id = "mixed-line-ending", args = ["--fix=lf"] },
 
   # Prevent committing large files
-  { id = "check-added-large-files" },
+  { id = "check-added-large-files", args = ["--maxkb=5120"] },
 
   { id = "check-merge-conflict" },
   { id = "detect-private-key" },
