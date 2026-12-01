@@ -36,9 +36,21 @@ end
     @testset "Other numbers, texts, true and lists" begin
         @test format_value(0.00558) == "0.00558"
         @test format_value(1.0e300) == "1.0e300"
-        @test format_value("relu") == "relu"
+        @test format_value("relu") == "\"relu\""
         @test format_value(true) == "true"
         @test format_value([1.5, 2.0]) == "[1.5,2]"
+    end
+
+    @testset "A text is not the same as the number, true or list that it looks like" begin
+        @test format_value("16") != format_value(16)
+        @test format_value("true") != format_value(true)
+        @test format_value("[1,2]") != format_value([1, 2])
+        @test format_value(["a,b"]) != format_value(["a", "b"])
+        @test format_value(["a\",\"b"]) != format_value(["a", "b"])
+    end
+
+    @testset "A text with a newline stays on one line" begin
+        @test format_value("a\nb") == "\"a\\nb\""
     end
 
     @testset "An empty value gives an error" begin
@@ -55,18 +67,35 @@ end
             data.parameter_ranges.T1_s.lower=0.1
             data.parameter_ranges.T1_s.upper=6
             data.rf_angle=[1.5,2,0]
-            data.rf_angle_file=rf/angle.txt
+            data.rf_angle_file="rf/angle.txt"
             data.wait_spoiling=true
-            experiment.device=cuda
+            experiment.device="cuda"
             experiment.seed=42
-            model.activation=relu
+            model.activation="relu"
             model.signal.rank=16
             """
     end
 
+    @testset "A text with a newline does not look like two values" begin
+        one = Dict("model" => Dict("a" => "1\nmodel.b=2"))
+        two = Dict("model" => Dict("a" => 1, "b" => 2))
+        @test configs_to_text(one) != configs_to_text(two)
+    end
+
+    @testset "The name $(repr(name)) gives an error" for name in ("a.b", "a=b", "a\n", "")
+        @test_throws ErrorException configs_to_text(Dict("model" => Dict(name => 1)))
+        @test_throws ErrorException configs_to_text(Dict("model" => Dict("a" => Dict(name => 1))))
+        @test_throws ErrorException configs_to_text(Dict(name => Dict("a" => 1)))
+    end
+
+    @testset "An empty dictionary gives an error" begin
+        @test_throws ErrorException configs_to_text(Dict("model" => Dict()))
+        @test_throws ErrorException configs_to_text(Dict("model" => Dict("a" => Dict())))
+    end
+
     @testset "The signature is the SHA-256 of these lines" begin
         # From the sha256sum command. If it changes, earlier models are not found any more.
-        @test signature_of_test_configs() == "c7ba5793130f15cdb12608628e8fd7ecbc9b85e926aa598586917b320d8d746c"
+        @test signature_of_test_configs() == "d9d82b4dfbda0acb9d7528ec14a3cd047242b54dfe3ec5e5bfd293dae23c7356"
     end
 end
 
