@@ -1,5 +1,11 @@
 module SurrogateHub
 
+using SHA: sha256
+using YAML: YAML
+
+include("configs.jl")
+include("signature.jl")
+
 # A model that is ready to be used. `path` is the folder of its bundle.
 struct Found
     path::String

@@ -56,9 +56,8 @@ function configs_to_text(configs::AbstractDict)::String
     return join(sort!(lines))
 end
 
-# Return the signature of `configs`, a dictionary of the config sections. Different
-# configs have different signatures. `configs["data"]` must have the values
-# of the RF tables in `"rf_angle"` and `"rf_phase"`, in degrees.
-function signature(configs::AbstractDict)::String
-    return bytes2hex(sha256(configs_to_text(configs)))
+# Return the signature of the configs in the files `paths`. Different configs have
+# different signatures. The order of the paths has no effect.
+function signature(paths::AbstractVector{<:AbstractString})::String
+    return bytes2hex(sha256(configs_to_text(load_configs(paths))))
 end
