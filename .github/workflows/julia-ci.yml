@@ -1,6 +1,7 @@
-# Runs tier T0 only (Julia-only tests). Hosted runners have neither a GPU nor
-# TensorRT, so the test suite skips T1–T3 by itself and prints why; nothing
-# here selects tiers. T0–T3 run on a GPU machine with TensorRT installed.
+# Tests each Julia package. NeuralBloch.jl runs tier T0 only (Julia-only tests).
+# Hosted runners have neither a GPU nor TensorRT, so its test suite skips T1–T3
+# by itself and prints why; nothing here selects tiers. T0–T3 run on a GPU
+# machine with TensorRT installed.
 name: julia-ci
 
 on:
@@ -18,6 +19,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - julia/NeuralBloch.jl
+          - julia/SurrogateHub.jl
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
@@ -26,7 +33,7 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
         with:
-          project: julia/NeuralBloch.jl
+          project: ${{ matrix.project }}
       - uses: julia-actions/julia-runtest@v1
         with:
-          project: julia/NeuralBloch.jl
+          project: ${{ matrix.project }}

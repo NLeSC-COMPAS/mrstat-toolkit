@@ -17,8 +17,9 @@ function format_value(x::AbstractFloat)::String
     end
 end
 
+# With quotes, or "true" and true would give the same text
 function format_value(x::AbstractString)::String
-    return String(x)
+    return string('"', escape_string(x), '"')
 end
 
 function format_value(x::AbstractVector)::String
@@ -31,10 +32,24 @@ function add_lines!(lines, name, value)::Vector{String}
     return lines
 end
 
+# Names are not quoted. Without this, "a.b" looks like b inside a
+function check_name(name)
+    occursin(r"^[\w-]+\z", name) || error("The name $(repr(name)) can have only letters, numbers, _ and -")
+    return nothing
+end
+
+# An empty dictionary has no lines, so it would look like a missing one
+function check_not_empty(name, config::AbstractDict)
+    isempty(config) && error("$name is empty")
+    return nothing
+end
+
 # Add a line for each value in `config`, also in the dictionaries inside it
 function add_section!(lines, name, config::AbstractDict)::Vector{String}
     for (key, value) in config
+        check_name(key)
         if value isa AbstractDict
+            check_not_empty("$name.$key", value)
             add_section!(lines, "$name.$key", value)
         else
             add_lines!(lines, "$name.$key", value)
@@ -47,6 +62,8 @@ end
 function configs_to_text(configs::AbstractDict)::String
     lines = String[]
     for (section, config) in configs
+        check_name(section)
+        check_not_empty(section, config)
         ignored = get(IGNORED, section, String[])
         add_section!(lines, section, filter(p -> first(p) ∉ ignored, config))
     end
