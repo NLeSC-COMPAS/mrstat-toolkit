@@ -49,6 +49,21 @@ tier(:T0, "model: a forward-difference card states its steps") do
     end
 end
 
+# The names that the Python export writes in a card (export_onnx.py, TARGETS)
+newnames(s) = replace(s, "[model.signal_and_derivatives]" => "[model.signal_and_derivs]",
+                      "[model.coefficients]" => "[model.coeffs]",
+                      "model_coefficients.onnx" => "model_coeffs.onnx")
+
+# Issue 30
+tier(:T0, "model: a bundle with the names of the Python export loads") do
+    mktempdir() do dir
+        rename(b) = mv(joinpath(b, "model_coefficients.onnx"), joinpath(b, "model_coeffs.onnx"))
+        m = Model(edited_bundle(newnames, dir; files = rename))
+        @test map(basename, values(m.onnx)) == ("model.onnx", "model_signal.onnx", "model_coeffs.onnx")
+        @test values(m.sha256) == values(PINNED)
+    end
+end
+
 tier(:T0, "model: a newer MINOR of the card's schema only adds fields") do
     mktempdir() do dir
         newer(s) = replace(s, "schema_version = \"1.0\"" => "schema_version = \"1.3\"",

@@ -2,7 +2,7 @@
 # Julia only: fake engine descriptions, array *types* and plain numbers stand
 # in for engines and GPU arrays.
 
-using NeuralBloch: BundleError, publicname, cardname, resolve_io, input_problem, output_problem,
+using NeuralBloch: BundleError, TARGETS, publicname, cardname, resolve_io, input_problem, output_problem,
                    layout_problem, overlap_problem, batch_problem, alignment, checkinputs, checkoutputs,
                    targetof, outputlayout
 using NeuralBloch.TensorRT: TensorInfo
@@ -24,6 +24,12 @@ tier(:T0, "io: names") do
     end
     @test_throws ArgumentError publicname("T3")
     @test_throws ArgumentError cardname(:T₃)
+end
+
+# Issue 30. The last target is the one of the coefficients.
+tier(:T0, "io: an engine with the output name of the Python export is accepted") do
+    tensors = [out_info("coeffs"; shape = [-1, 16]), x_info()]
+    @test values(resolve(tensors, last(TARGETS))) == (1, 0)
 end
 
 tier(:T0, "io: engine against card") do
