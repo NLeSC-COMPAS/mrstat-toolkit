@@ -27,4 +27,14 @@ def load_config(config_dir: str | Path) -> Config:
         with config_file.open() as f:
             raw[name] = yaml.safe_load(f)
 
-    return Config.model_validate(raw)
+    config = Config.model_validate(raw)
+
+    # The paths of the RF files are relative to data.yaml. Change them after the
+    # validation, because an empty path would become config_dir.
+    data = config.data.model_copy(
+        update={
+            "rf_angle_file": config_dir / config.data.rf_angle_file,
+            "rf_phase_file": config_dir / config.data.rf_phase_file,
+        }
+    )
+    return config.model_copy(update={"data": data})

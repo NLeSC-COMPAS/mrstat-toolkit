@@ -9,7 +9,7 @@ from neuralbloch.config import load_config
 from neuralbloch.config_schema import Config
 
 
-CONFIG_DIR = Path(__file__).parents[2] / "config"
+CONFIG_DIR = Path(__file__).parents[4] / "config"
 
 
 # =====================================================================================#
