@@ -7,21 +7,21 @@ using Tar: Tar
 using TOML: TOML
 
 # The sha256 the default card pins for each target's ONNX model.
-const PINNED = (signal_and_derivatives = "757a2fd6a70e4ac6aad3b89596ea0c6f63f17d8353c97169cc43db9c86947cf4",
+const PINNED = (signal_and_derivs = "757a2fd6a70e4ac6aad3b89596ea0c6f63f17d8353c97169cc43db9c86947cf4",
                 signal = "0e23650b9df0b2680c40c2a7f13a6fd1e607195a3f844baca0920de7f9ea8c25",
-                coefficients = "c5e5b642208c941b87896791853b5e423f3a842fb6bd38a8cb6c1edcb1d4f0bc")
+                coeffs = "db464c6beda2ccf4fd03dda131e897ef9e74d774d5027e28c63f595f1a0485ec")
 
 tier(:T0, "model: the default bundle") do
     m = Model()
     # The artifact that Artifacts.toml binds
     @test m.dir == artifact_path(artifact_hash("neuralbloch_fisp600_rank16", joinpath(pkgdir(NeuralBloch), "Artifacts.toml")))
     @test (m.family, m.version, m.ntr, m.rank) == ("fisp600-rank16", v"0.1.0-beta.1", 600, 16)
-    @test m.onnx == (signal_and_derivatives = joinpath(BUNDLE, "model.onnx"),
+    @test m.onnx == (signal_and_derivs = joinpath(BUNDLE, "model.onnx"),
                      signal = joinpath(BUNDLE, "model_signal.onnx"),
-                     coefficients = joinpath(BUNDLE, "model_coefficients.onnx"))
+                     coeffs = joinpath(BUNDLE, "model_coeffs.onnx"))
     @test m.sha256 == PINNED
     @test keys(m.onnx) == keys(m.sha256) == TARGETS
-    @test m.files == ["model.onnx", "model_card.toml", "model_coefficients.onnx", "model_signal.onnx",
+    @test m.files == ["model.onnx", "model_card.toml", "model_coeffs.onnx", "model_signal.onnx",
                       "rf_data/rf_angle_list.txt", "rf_data/rf_phase_list.txt"]
     @test m.domain == (T1 = (0.1, 6.0), T2 = (0.01, 2.0), B1 = (0.5, 1.5))
     @test m.constraint == "T2 < T1"
@@ -49,19 +49,13 @@ tier(:T0, "model: a forward-difference card states its steps") do
     end
 end
 
-# The names that the Python export writes in a card (export_onnx.py, TARGETS)
-newnames(s) = replace(s, "[model.signal_and_derivatives]" => "[model.signal_and_derivs]",
-                      "[model.coefficients]" => "[model.coeffs]",
-                      "model_coefficients.onnx" => "model_coeffs.onnx")
-
-# Issue 30
+# Issue 30. The names of the Python export (export_onnx.py, TARGETS)
 tier(:T0, "model: a bundle with the names of the Python export loads") do
-    mktempdir() do dir
-        rename(b) = mv(joinpath(b, "model_coefficients.onnx"), joinpath(b, "model_coeffs.onnx"))
-        m = Model(edited_bundle(newnames, dir; files = rename))
-        @test map(basename, values(m.onnx)) == ("model.onnx", "model_signal.onnx", "model_coeffs.onnx")
-        @test values(m.sha256) == values(PINNED)
-    end
+    card = TOML.parsefile(joinpath(BUNDLE, "model_card.toml"))["model"]
+    @test Set(k for (k, v) in card if v isa AbstractDict) == Set(["signal_and_derivs", "signal", "coeffs"])
+    m = Model(BUNDLE)
+    @test map(basename, values(m.onnx)) == ("model.onnx", "model_signal.onnx", "model_coeffs.onnx")
+    @test values(m.sha256) == values(PINNED)
 end
 
 tier(:T0, "model: a newer MINOR of the card's schema only adds fields") do
@@ -112,7 +106,7 @@ tier(:T0, "model: malformed cards") do
         (s -> replace(s, version => "version = \"01.0.0\"")) => semantic,
         (s -> replace(s, version => "version = \"0.1.0-beta.01\"")) => semantic,
         (s -> replace(s, version => "version = \"0.1.0+build.1\"")) => semantic,
-        (s -> replace(s, r"\[model\.coefficients\].*?\n\n"s => "")) => "table [model.coefficients] is missing",
+        (s -> replace(s, r"\[model\.coeffs\].*?\n\n"s => "")) => "table [model.coeffs] is missing",
         (s -> replace(s, "T1 = [0.1, 6.0]" => "T1 = [6.0, 0.1]")) =>
             "[domain] T1 must be two finite numbers [low, high] with 0 < low < high",
         (s -> replace(s, "T1 = [0.1, 6.0]" => "T1 = [0.1]")) => "[domain] T1 must be two finite numbers",
@@ -136,7 +130,7 @@ tier(:T0, "model: malformed cards") do
             "[derivatives] dT1_step must be positive",
         (s -> replace(s, sensitivity => "$sensitivity\ndT2_step = 0.0025")) =>
             "dT2_step is given, but steps apply only to forward differences",
-        (s -> replace(s, "sha256 = \"" => "sha256 = \"xyz")) => "[model.signal_and_derivatives] sha256 must be 64 hexadecimal digits",
+        (s -> replace(s, "sha256 = \"" => "sha256 = \"xyz")) => "[model.signal_and_derivs] sha256 must be 64 hexadecimal digits",
         (s -> replace(s, "[model]" => "[model")) => "is not valid TOML",
         (s -> replace(s, "rf_data/rf_angle_list.txt" => "rf_data/missing.txt")) => "missing.txt, which",
         (s -> replace(s, "onnx = \"model_signal.onnx\"" => "onnx = \"other.onnx\"")) => "[model.signal] onnx names other.onnx, which",

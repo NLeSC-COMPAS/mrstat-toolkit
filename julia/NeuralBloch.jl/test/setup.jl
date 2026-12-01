@@ -48,7 +48,7 @@ end
 const BUNDLE = Model().dir
 
 # The default bundle's signal-and-derivatives model, in its artifact.
-const ONNX = Model().onnx.signal_and_derivatives
+const ONNX = Model().onnx.signal_and_derivs
 
 # A private copy of the bundle in `dir`. Its model_card.toml is
 # `edit`(original text), with `version` in place of the original version, and
