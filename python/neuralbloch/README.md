@@ -10,7 +10,7 @@ The surrogate model is implemented in PyTorch, while Bloch simulations for data 
 
 ### `config/`
 
-Contains all configuration files. The packages of the repository share this directory, so it is in the repository root (`../../config`). Run the commands from `python/neuralbloch` and add `--config-dir ../../config`. The paths in the files are relative to the directory where you run the command.
+Contains all configuration files. The packages of the repository share this directory, so it is in the repository root (`../../config`). Run the commands from `python/neuralbloch` and add `--config-dir ../../config`. The paths of the RF files are relative to `data.yaml`. The other paths in the files are relative to the directory where you run the command.
 
 - **experiment.yaml** – experiment-wide settings (random seed, device and output paths)
 - **data.yaml** – dataset generation settings (number of samples and sequence parameters)
@@ -18,6 +18,7 @@ Contains all configuration files. The packages of the repository share this dire
 - **training.yaml** – optimizer and training settings (number of epochs, batch sizes, and learning rate scheduler)
 - **testing.yaml** – evaluation and inference benchmark settings (batch sizes and number or runs)
 - **export.yaml** – model export settings (output paths for each target, precision, and the location, family and version of the model bundle)
+- **data/rf_data/** – RF pulse sequence data used during data generation (which files are used is set by `data.rf_angle_file` / `data.rf_phase_file`)
 
 ---
 
@@ -26,7 +27,6 @@ Contains all configuration files. The packages of the repository share this dire
 Contains the data files. The code that generates and loads the data is in `src/neuralbloch/data/`.
 
 - **datasets/** – location where generated HDF5 datasets will be stored
-- **rf_data/** – RF pulse sequence data used during data generation (which files are used is set by `data.RF_ANGLE_FILE` / `data.RF_PHASE_FILE`)
 
 ---
 
