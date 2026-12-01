@@ -26,7 +26,7 @@ const Targets = @NamedTuple{signal_and_derivs::Target{@NamedTuple{x::Int, signal
                             coeffs::Target{@NamedTuple{x::Int, coeffs::Int}}}
 
 """
-    Engine(model = Model(); batch = (1, 14400, 40000), tf32 = false)
+    Engine(model; batch = (1, 14400, 40000), tf32 = false)
 
 The TensorRT engines of the model for the GPU of the calling task, one engine
 for each target, ready for [`predict!`](@ref). The targets are the signal and
@@ -65,7 +65,7 @@ mutable struct Engine
     const lock::ReentrantLock
 end
 
-function Engine(model::Model = Model(); batch = (1, 14400, 40000), tf32::Bool = false)
+function Engine(model::Model; batch = (1, 14400, 40000), tf32::Bool = false)
     settings = TensorRT.BuildSettings(; batch, tf32)
     sys = TensorRT.detect()
     # Build all the engines before you open one: an open execution context
@@ -357,24 +357,12 @@ within(::Type, lo, hi, vmin, vmax) = lo ≤ vmin && vmax ≤ hi
 """
     NeuralBloch.versioninfo([io])
 
-Show what NeuralBloch uses on this machine: the model, the cache, and the
-system prerequisites (the TensorRT libraries and headers, the CUDA headers,
-g++, the GPU). For each missing item, it shows the apt or dnf command that
-installs it. If the model is not installed or not correct, the report shows
-the error and continues.
+Show what NeuralBloch uses on this machine: the cache, and the system
+prerequisites (the TensorRT libraries and headers, the CUDA headers, g++, the
+GPU). For each missing item, it shows the apt or dnf command that installs it.
 """
 function versioninfo(io::IO = stdout)
     println(io, "NeuralBloch ", pkgversion(@__MODULE__))
-    # The report continues without the model: a bundle that is not correct or
-    # not installed (Artifacts throws an ErrorException) is a problem to show.
-    model = try
-        m = Model()
-        "$(m.family) v$(m.version) in $(m.dir) (NTR $(m.ntr), rank $(m.rank), $(m.provenance["upstream"]))"
-    catch err
-        err isa InterruptException && rethrow()
-        sprint(showerror, err)
-    end
-    println(io, "  model: ", model)
     println(io, "  cache: ", TensorRT.cache_root(), "\n")
     TensorRT.versioninfo(io)
 end

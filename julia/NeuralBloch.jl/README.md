@@ -10,11 +10,8 @@ computes only that.
 The trained network comes as a model bundle. The bundle has an ONNX file for
 each of these three predictions, the RF tables of the training sequence, and
 a card that describes them. The `export_bundle` script of NeuralBloch writes
-the bundle, and NeuralBloch publishes it as a release. Pkg downloads the
-bundle when it installs the package. The model is `fisp600-rank16` version
-0.1.0-beta.1. Its training domain is T₁ from 0.1 to 6 s, T₂ from 0.01 to 2 s
-with T₂ < T₁, and B₁ from 0.5 to 1.5. On your machine, the package does these
-steps automatically:
+the bundle. The package does not install a bundle. On your machine, the
+package does these steps automatically:
 
 1. **Compile.** g++ compiles the C++ code of the package (`csrc/`) against
    your TensorRT. This occurs one time for each TensorRT version.
@@ -114,14 +111,12 @@ Pkg.add(url = "/path/to/NeuralBloch.jl")
 Pkg.add("CUDACore")
 ```
 
-`Pkg.add` also downloads the model (approximately 1.1 MB) from the
-NeuralBloch release
-[`model-fisp600-rank16-v0.1.0-beta.1`](https://github.com/NLeSC-COMPAS/NeuralBloch/releases/tag/model-fisp600-rank16-v0.1.0-beta.1),
-and checks it against the hashes in `Artifacts.toml`. After that, the package
-does not need the network. If your GPU nodes do not have internet access, run
-`Pkg.add` (or `Pkg.instantiate`) on a login node that shares the Julia depot.
-To use a different model bundle, for example your own export, give its
-directory: `Engine(Model("/path/to/bundle"))`.
+After that, the package does not need the network. If your GPU nodes do not
+have internet access, run `Pkg.add` (or `Pkg.instantiate`) on a login node
+that shares the Julia depot.
+
+You also need a model bundle. To generate it, refer to the
+[Python package](../../python/neuralbloch/README.md).
 
 ## Quick start
 
@@ -132,7 +127,7 @@ using NeuralBloch, CUDACore
 
 # 1. Make the engine. The first time, this compiles the C++ code and builds
 #  the engines. After that, it uses the cache.
-engine = Engine()
+engine = Engine(Model("/path/to/bundle"))
 
 # Optional: check the model
 NeuralBloch.ntr(engine)             # 600 readouts for each voxel
@@ -190,7 +185,8 @@ On an RTX 2080 Ti, `predict!` takes these times:
 | 14400 | 1.28 ms | 0.29 ms | 0.13 ms |
 | 40000 | 3.47 ms | 0.79 ms | 0.37 ms |
 
-To measure on your machine, use `scripts/validate.jl`.
+These values are for `fisp600-rank16` version 0.1.0-beta.1. To measure a
+model on your machine, use `scripts/validate.jl`.
 
 ## Development
 

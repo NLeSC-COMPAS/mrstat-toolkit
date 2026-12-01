@@ -1,6 +1,6 @@
 # Validation of NeuralBloch.jl on this machine: a report, not a test.
 #
-#     julia --project=scripts scripts/validate.jl
+#     julia --project=scripts scripts/validate.jl BUNDLE_DIR
 #
 # Three checks (plan.md, "Definition of done"), each reported PASS or FAIL;
 # the exit code is 1 if any fails:
@@ -56,8 +56,10 @@ end
 verdicts = Pair{String,Bool}[]
 verdict!(name, ok) = (push!(verdicts, name => ok); ok ? "PASS" : "FAIL")
 
+length(ARGS) == 1 || error("usage: julia --project=scripts scripts/validate.jl BUNDLE_DIR")
+
 NeuralBloch.versioninfo()
-model = Model()
+model = Model(only(ARGS))
 engine = Engine(model)
 println("\nengine: ", engine)
 

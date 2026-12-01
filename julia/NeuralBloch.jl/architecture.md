@@ -60,7 +60,7 @@ Goal: turn `csrc/` into the two native products.
 | `csrc/engine.cpp` | Compiled into `libnb-trtinfer.so`. |
 | `csrc/common.h` | Included by both: `nb::Logger`, `last_error`, `nb::fail`, `NB_API`, version helpers. |
 | `csrc/exports.map` | Linker version script: only `nb_*` symbols are exported. |
-| `src/predict.jl` | `Engine()` triggers it through `detect` and `compile`. |
+| `src/predict.jl` | `Engine` triggers it through `detect` and `compile`. |
 
 ### 2. Build
 
@@ -68,8 +68,7 @@ Goal: turn each target's ONNX model into a serialized `model.engine` for this GP
 
 | File | Role |
 |---|---|
-| `src/model.jl` | `Model()` reads the `fisp600-rank16` artifact, which `Artifacts.toml` binds and Pkg installs read-only in the depot, or `Model(dir)` any bundle directory. It checks `model_card.toml` (schema 1.x), each target's ONNX sha256 pin and the RF tables, and supplies the ONNX paths. |
-| `Artifacts.toml`, `dev/bind_bundle.jl` | The entry of each model family: the git tree hash, sha256 and release URL of its bundle. `bind_bundle.jl` (not package code) writes an entry after `Model` and `contract_problems` accept the release file. |
+| `src/model.jl` | `Model(dir)` reads a bundle directory. It checks `model_card.toml` (schema 1.x), each target's ONNX sha256 pin and the RF tables, and supplies the ONNX paths. |
 | `src/predict.jl` | `Engine(model; batch, tf32)` creates the `BuildSettings` and calls `build` for each target, before opening any. |
 | `src/tensorrt/system.jl` | `require(sys)` also checks the GPU; supplies name, capability and UUID for the engine key and `CUDA_VISIBLE_DEVICES`. |
 | `src/tensorrt/build.jl` | `BuildSettings`, `build()`, and `run_builder` (subprocess, watchdog, exit-code messages, `BuildError`). Before the subprocess starts, `build` returns CUDA.jl's pooled memory to the driver. |
@@ -90,7 +89,7 @@ Goal: open the engines once, then run the one each call asks for.
 | `src/tensorrt/engine.jl` | `Handle` loads `libnb-trtinfer.so` with `dlopen` and `dlsym`, calls `nb_open`, and reads `TensorInfo` (name, dtype, shape, profile). |
 | `csrc/engine.cpp` | `nb_open` deserializes the engine and creates the execution context; `nb_io_*` describe the tensors. |
 | `src/io.jl` | `resolve_io` compares the tensors each engine reports (`TensorInfo`) with its target's I/O contract and returns the tensor indices, or a `BundleError`. |
-| `src/predict.jl` | `Engine()` makes a `Target` per engine: the handle, the indices and its own `(3, max)` input buffer. It reads the batch sizes from one engine (one `BuildSettings` built all three) and stores `sys.gpu.name`. |
+| `src/predict.jl` | `Engine` makes a `Target` per engine: the handle, the indices and its own `(3, max)` input buffer. It reads the batch sizes from one engine (one `BuildSettings` built all three) and stores `sys.gpu.name`. |
 
 **Every call (`predict!`)**
 

@@ -4,7 +4,7 @@
 # voxels were the evaluation set of MRSTAT. dev/NOTES.md records the result.
 # It is not a test, because it needs a checkout of MRSTAT.jl next to this one.
 #
-#     julia --project=scripts dev/compare_mrstat.jl
+#     julia --project=scripts dev/compare_mrstat.jl BUNDLE_DIR
 #
 # The script reads ../MRSTAT.jl/models/model.engine and writes nothing. The
 # engine of MRSTAT runs through the TensorRT layer of this package:
@@ -25,7 +25,7 @@ include(joinpath(@__DIR__, "..", "scripts", "reference.jl"))
 
 const MRSTAT_ENGINE = normpath(joinpath(@__DIR__, "..", "..", "MRSTAT.jl", "models", "model.engine"))
 
-model = Model()
+model = Model(only(ARGS))
 v = evaluation_set(model)
 N = length(v.T₁)
 

@@ -1,6 +1,6 @@
 # model.jl: the bundle (ONNX per target, card, RF tables) and its checks. Julia only.
 
-using NeuralBloch: Model, BundleError, TARGETS, contract_problems
+using NeuralBloch: Engine, Model, BundleError, TARGETS, contract_problems
 using TOML: TOML
 
 # The sha256 that the card of golden_data pins for each target's ONNX model.
@@ -34,6 +34,11 @@ tier(:T0, "model: the fields of a bundle") do
           ("5000", "0.10.0", "FP32")
     @test occursin(r"^[0-9a-f]{64}$", m.provenance["config_sha256"])
     @test sprint(show, m) == "Model($(repr(BUNDLE)); fisp600-rank16 v0.0.0-golden.1, ntr = 600, rank = 16)"
+end
+
+tier(:T0, "model: there is no default bundle") do
+    @test !hasmethod(Model, Tuple{})
+    @test !hasmethod(Engine, Tuple{})
 end
 
 tier(:T0, "model: a forward-difference card states its steps") do

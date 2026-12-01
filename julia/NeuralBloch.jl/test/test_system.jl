@@ -127,10 +127,9 @@ tier(:T0, "system: report") do
     @test TensorRT.detect() isa TensorRT.System
     @test NeuralBloch.functional() isa Bool
 
-    # The report of the package: the model, the cache, then the system.
+    # The report of the package: the cache, then the system.
     text = sprint(NeuralBloch.versioninfo)
     @test startswith(text, "NeuralBloch $(pkgversion(NeuralBloch))\n")
-    @test occursin("\n  model: ", text)
     @test occursin("\n  cache: $(TensorRT.cache_root())\n", text)
     @test occursin("TensorRT library", text)
 end
