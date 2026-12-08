@@ -26,7 +26,7 @@ function main(args)
     length(args) <= 1 || error("usage: recon.jl [CONFIG_DIR]")
     configs = load_configs(isempty(args) ? CONFIG_DIR : only(args))
     YAML.write(stdout, configs)
-    return find_surrogate(configs)
+    return get_surrogate(configs)
 end
 
 main(ARGS)
