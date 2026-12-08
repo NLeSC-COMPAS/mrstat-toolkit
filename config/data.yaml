@@ -13,6 +13,7 @@ derivative_method: "forward_sensitivity"
 
 # FISP3D Sequence related settings
 # RF train: flip angles and phases, one value per TR, both in degrees.
+# The paths are relative to this file.
 rf_angle_file: "data/rf_data/rf_angle_list.txt"
 rf_phase_file: "data/rf_data/rf_phase_list.txt"
 TR_s: 0.00558

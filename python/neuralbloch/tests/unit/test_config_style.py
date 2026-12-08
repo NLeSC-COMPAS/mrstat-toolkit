@@ -10,7 +10,7 @@ import yaml
 # Physics symbols keep their case in key names
 PHYSICS_SYMBOLS = {"T1", "T2", "B1", "TR", "TE", "TI", "TW", "dT1", "dT2"}
 MAX_KEY_LEVELS = 3
-CONFIG_FILES = sorted((Path(__file__).parents[2] / "config").glob("*.yaml"))
+CONFIG_FILES = sorted((Path(__file__).parents[4] / "config").glob("*.yaml"))
 
 # A value of a YAML file, as yaml.safe_load gives it
 type YamlValue = (

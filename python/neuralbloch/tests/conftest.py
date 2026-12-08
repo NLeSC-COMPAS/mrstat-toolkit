@@ -48,7 +48,7 @@ from neuralbloch.utils import sample_parameters
 def config_dir(tmp_path: Path, pytestconfig: pytest.Config) -> Path:
     """A copy of config/ in tmp_path, which a test can change."""
     copy_dir = tmp_path / "config"
-    shutil.copytree(pytestconfig.rootpath / "config", copy_dir)
+    shutil.copytree(pytestconfig.rootpath.parents[1] / "config", copy_dir)
     return copy_dir
 
 
@@ -132,7 +132,8 @@ def make_config(export_config: dict[str, Any]) -> Callable[[dict[str, Any]], Con
     """
 
     def make(config: dict[str, Any]) -> Config:
-        base = load_config(Path(__file__).parents[1] / "config").model_dump(mode="json")
+        config_dir = Path(__file__).parents[3] / "config"
+        base = load_config(config_dir).model_dump(mode="json")
         return Config.model_validate(
             {
                 "data": config["data"],

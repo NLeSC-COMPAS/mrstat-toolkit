@@ -1,3 +1,3 @@
 # Configuration
 
-To be written: the configuration files in `config/` and their keys.
+To be written: the configuration files in `config/` (in the repository root) and their keys.
