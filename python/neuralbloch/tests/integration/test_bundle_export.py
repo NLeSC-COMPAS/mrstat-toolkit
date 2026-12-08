@@ -183,6 +183,6 @@ def test_git_runs_in_this_repository(
         git("no-such-command")
 
 
-def test_the_repository_rf_tables_have_600_values() -> None:
+def test_the_repository_rf_tables_have_600_values(config_dir: Path) -> None:
     for name in ("rf_angle_list.txt", "rf_phase_list.txt"):
-        assert rf_table_length(REPO_ROOT / "data" / "rf_data" / name) == 600
+        assert rf_table_length(config_dir / "data" / "rf_data" / name) == 600
