@@ -1,0 +1,55 @@
+# NeuralBloch model card. The export_bundle task of NeuralBloch generates
+# this file (uv run run.py export_bundle). Do not edit it by hand. Units
+# are physical: seconds for T1, T2 and times, B1 relative to nominal,
+# derivatives per second.
+
+schema_version = "1.0"                # of this card: a newer MINOR only adds fields
+
+[model]
+family = "fisp600-rank16"             # export.model_family: <sequence><ntr>-rank<rank>
+version = "0.0.0-golden.1"            # export.model_version: semantic version
+ntr = 600                             # readouts per voxel: the checkpoint's NTR
+rank = 16                             # basis coefficients per voxel: U_signal's rank
+
+[model.signal_and_derivs]             # FCModel.forward: signal, dT1, dT2
+onnx = "model.onnx"
+sha256 = "d70b4c6247efcc48b5014b2d36f6c8d3d1bf72ff1805c41be22e9febb22bced0"
+
+[model.signal]                        # FCModel.forward_signal: signal
+onnx = "model_signal.onnx"
+sha256 = "8594f7b0be2c118a2b3c016c842eed80a4ef6fc61c6a668e4144b71f7620bb17"
+
+[model.coeffs]                        # FCModel.forward_coeffs: coeffs
+onnx = "model_coeffs.onnx"
+sha256 = "55f67df9ff128d5a5a7e086768d02b0436550e426368203adbf53f5251f8f9b3"
+
+[domain]                              # where the network was trained: data_config
+T1 = [0.1, 6.0]                       # parameter_ranges.T1_s: seconds, sampled log-uniformly
+T2 = [0.01, 2.0]                      # parameter_ranges.T2_s: seconds, sampled log-uniformly
+B1 = [0.5, 1.5]                       # parameter_ranges.B1: relative to nominal, sampled uniformly
+constraint = "T2 < T1"                # data_generation.jl keeps only T1 > T2
+
+[derivatives]                         # how the training targets were computed
+method = "forward sensitivity"        # data_config derivative_method
+
+[sequence]                            # FISP3D(...) in data_generation.jl, from data_config
+kind = "FISP3D"
+TR = 0.00558                          # TR_s, seconds
+TE = 0.002745                         # TE_s, seconds
+TI = 0.01084                          # TI_s, seconds
+TW = 0.0                              # TW_s, seconds
+max_state = 64                        # max_state
+repetitions = 5                       # repetitions
+inversion_prepulse = true             # inversion_prepulse
+wait_spoiling = true                  # wait_spoiling
+undersampling_factor = 1              # py_undersampling_factor
+delta_k_spoil = 0.0                   # delta_k_spoil_rad_per_m, rad/m
+rf_angle = "rf_data/rf_angle_list.txt"  # rf_angle_file: flip angles, degrees
+rf_phase = "rf_data/rf_phase_list.txt"  # rf_phase_file: phases, degrees
+
+[provenance]
+upstream = "NeuralBloch@ed0d7f56b25e1b42c2551281fd723fbdb4144a82"  # the NeuralBloch commit that exported it
+checkpoint_epoch = 5000               # the checkpoint's epoch
+config_sha256 = "9e0b5a1ac0adb5d33ae7b6512817f2db467904775d43a854c5b3c13e3c242ad9"  # of model_config and data_config
+blochsimulators = "0.10.0"            # in the export environment
+precision = "FP32"                    # of the ONNX models

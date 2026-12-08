@@ -44,26 +44,24 @@ end
 
 # --- fixtures -------------------------------------------------------------------
 
-# The default bundle: the artifact Pkg installed with the package.
-const BUNDLE = Model().dir
-
-# The default bundle's signal-and-derivatives model, in its artifact.
-const ONNX = Model().onnx.signal_and_derivatives
+# A model bundle, as export-bundle writes it.
+const BUNDLE = joinpath(@__DIR__, "golden_data")
+const MODEL = Model(BUNDLE)
+const ONNX = MODEL.onnx.signal_and_derivs
 
 # A private copy of the bundle in `dir`. Its model_card.toml is
 # `edit`(original text), with `version` in place of the original version, and
-# `files`(copy) changes the other files. The files of the artifact are
-# read-only, and cp keeps their mode, thus the test makes the copy writable.
-# An edit that changes nothing is an error: a `replace` that does not find its
-# text would make the test pass without a test of the change.
+# `files`(copy) changes the other files. An edit that changes nothing is an
+# error: a `replace` that does not find its text would make the test pass
+# without a test of the change.
 function edited_bundle(edit, dir; version = "0.1.0-beta.1", files = identity)
     b = joinpath(dir, "bundle")
     cp(BUNDLE, b)
-    chmod(b, 0o755; recursive = true)
+    chmod(b, 0o755; recursive = true)      # Pkg installs read-only files, and cp keeps the mode
     card = joinpath(b, "model_card.toml")
     original = read(card, String)
-    line = "version = \"0.1.0-beta.1\""
-    occursin(line, original) || error("edited_bundle: model_card.toml has no line $line")
+    line = r"^version = \"[^\"]*\""m
+    occursin(line, original) || error("edited_bundle: model_card.toml has no version")
     versioned = replace(original, line => "version = \"$version\"")
     edited = edit(versioned)
     edit === identity || edited != versioned || error("edited_bundle: the edit changes nothing in model_card.toml")

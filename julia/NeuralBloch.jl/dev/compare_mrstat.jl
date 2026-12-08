@@ -4,7 +4,7 @@
 # voxels were the evaluation set of MRSTAT. dev/NOTES.md records the result.
 # It is not a test, because it needs a checkout of MRSTAT.jl next to this one.
 #
-#     julia --project=scripts dev/compare_mrstat.jl
+#     julia --project=scripts dev/compare_mrstat.jl BUNDLE_DIR
 #
 # The script reads ../MRSTAT.jl/models/model.engine and writes nothing. The
 # engine of MRSTAT runs through the TensorRT layer of this package:
@@ -25,7 +25,7 @@ include(joinpath(@__DIR__, "..", "scripts", "reference.jl"))
 
 const MRSTAT_ENGINE = normpath(joinpath(@__DIR__, "..", "..", "MRSTAT.jl", "models", "model.engine"))
 
-model = Model()
+model = Model(only(ARGS))
 v = evaluation_set(model)
 N = length(v.T₁)
 
@@ -33,7 +33,7 @@ ours = Engine(model)
 pred = predict(ours, gpu_voxels(v))
 
 theirs = TensorRT.Handle(MRSTAT_ENGINE)
-io = resolve_io(TensorRT.tensors(theirs), :signal_and_derivatives; model.ntr, model.rank)
+io = resolve_io(TensorRT.tensors(theirs), :signal_and_derivs; model.ntr, model.rank)
 X = CuArray(Float32.(permutedims(hcat(v.T₁, v.T₂, v.B₁))))       # (3, N): the engine's x
 outs = (signal = CuMatrix{ComplexF32}(undef, model.ntr, N), ∂T₁ = CuMatrix{ComplexF32}(undef, model.ntr, N),
         ∂T₂ = CuMatrix{ComplexF32}(undef, model.ntr, N))

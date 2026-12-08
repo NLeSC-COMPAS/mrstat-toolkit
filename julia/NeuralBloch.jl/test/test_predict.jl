@@ -20,7 +20,7 @@ end
 voxels(N; seed = 1) = map(CuArray, voxels_cpu(N; seed))
 
 const ENGINES = Dict{NTuple{3,Int},Any}()
-engine(; batch = (1, 14400, 40000)) = get!(() -> Engine(; batch), ENGINES, batch)
+engine(; batch = (1, 14400, 40000)) = get!(() -> Engine(MODEL; batch), ENGINES, batch)
 
 sentinel(::Type{T}, dims::Integer...) where {T} = fill!(CuMatrix{T}(undef, dims...), T(NaN))
 sentinel(dims::Integer...) = sentinel(ComplexF32, dims...)
@@ -28,12 +28,12 @@ untouched(A) = (synchronize(); all(isnan, Array(A)))
 relative(a, b) = maximum(abs, Array(a) .- Array(b)) / maximum(abs, Array(b))
 
 # The output names, the element type and the rows of each target.
-const SETS = (signal_and_derivatives = ((:signal, :∂T₁, :∂T₂), ComplexF32, 600),
+const SETS = (signal_and_derivs = ((:signal, :∂T₁, :∂T₂), ComplexF32, 600),
               signal = ((:signal,), ComplexF32, 600),
-              coefficients = ((:coefficients,), Float32, 16))
+              coeffs = ((:coeffs,), Float32, 16))
 
 tier(:T0, "predict: model metadata and checkdomain") do
-    m = Model()
+    m = MODEL
     @test ntr(m) == 600
     @test rank(m) == 16
     @test domain(m) == (T₁ = (0.1, 6.0), T₂ = (0.01, 2.0), B₁ = (0.5, 1.5))
@@ -92,7 +92,7 @@ end
 
 tier(:T0, "predict: Engine refuses bad settings before it looks at the system") do
     for batch in ((0, 1, 2), (10, 5, 20))
-        err = @test_throws ArgumentError Engine(; batch)
+        err = @test_throws ArgumentError Engine(MODEL; batch)
         @test occursin("1 ≤ min ≤ opt ≤ max", sprint(showerror, err.value))
     end
 end
@@ -102,8 +102,8 @@ tier(:T2, "predict: engine metadata") do
     @test ntr(e) == 600
     @test rank(e) == 16
     @test batchprofile(e) == (min = 1, opt = 14400, max = 40000)
-    @test domain(e) == domain(Model())
-    @test sequence(e) == sequence(Model())
+    @test domain(e) == domain(MODEL)
+    @test sequence(e) == sequence(MODEL)
     @test isopen(e)
     @test keys(e.targets) == TARGETS
     @test occursin("NTR 600, rank 16", sprint(show, e))
@@ -122,13 +122,13 @@ tier(:T2, "predict: engine metadata") do
 end
 
 tier(:T2, "predict: an engine that does not match the card") do
-    # A card that names the ONNX of signal_and_derivatives for the signal
+    # A card that names the ONNX of signal_and_derivs for the signal
     # target, with its sha256: Model accepts it, but the signal engine has
     # two outputs too many. Engine must refuse it, and close the TensorRT
     # handles that it opened before the check (≈ 440 MiB of GPU memory each).
-    m = Model()
+    m = MODEL
     swap(s) = replace(s, "onnx = \"model_signal.onnx\"" => "onnx = \"model.onnx\"",
-                      m.sha256.signal => m.sha256.signal_and_derivatives)
+                      m.sha256.signal => m.sha256.signal_and_derivs)
     mktempdir() do dir
         bad = Model(edited_bundle(swap, dir))
         @test_throws BundleError Engine(bad)                    # warm-up: builds or loads what it needs
@@ -212,14 +212,14 @@ tier(:T2, "predict: the coefficients are the signal's, in a rank-16 basis") do
     # network.
     e, N = engine(), 2000
     p = voxels(N; seed = 9)
-    C = Float64.(Array(predict(e, p; target = :coefficients).coefficients))
+    C = Float64.(Array(predict(e, p; target = :coeffs).coeffs))
     S = ComplexF64.(Array(predict(e, p).signal))
     @test size(C) == (16, N)
     U = S / C                                                   # (600, 16), least squares
     @test norm(S - U * C) / norm(S) ≤ 1e-5
     # The coefficients of other voxels: the same map, from the fit on the first set
     q = voxels(500; seed = 10)
-    Cq = Float64.(Array(predict(e, q; target = :coefficients).coefficients))
+    Cq = Float64.(Array(predict(e, q; target = :coeffs).coeffs))
     Sq = ComplexF64.(Array(predict(e, q; target = :signal).signal))
     @test norm(Sq - U * Cq) / norm(Sq) ≤ 1e-5
 end
@@ -263,11 +263,11 @@ tier(:T2, "predict: bad outputs are refused before TensorRT runs") do
         (o = good(); (; o..., ∂T₂ = o.signal)) => "overlap",
         (o = good(); (; o..., signal = zeros(ComplexF32, 600, N))) => "CPU",
         (o = good(); (; o..., ∂T₁ = view(sentinel(600, N + 1), :, 2:N+1))) => "256",
-        (o = good(); (; o.signal, o.∂T₁)) => "(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coefficients)",
-        (o = good(); (; o.signal, coefficients = sentinel(Float32, 16, N))) => "(; coefficients)",
-        (; coefficients = sentinel(16, N)) => "CuMatrix{Float32}",            # complex for real
-        (; coefficients = sentinel(Float32, 600, N)) => "a batch of 100 voxels needs (16, 100)",
-        (; coefficients = view(sentinel(Float32, 16, N + 1), :, 2:N+1)) => "multiple of 4",
+        (o = good(); (; o.signal, o.∂T₁)) => "(; signal, ∂T₁, ∂T₂) in any order, (; signal) or (; coeffs)",
+        (o = good(); (; o.signal, coeffs = sentinel(Float32, 16, N))) => "(; coeffs)",
+        (; coeffs = sentinel(16, N)) => "CuMatrix{Float32}",            # complex for real
+        (; coeffs = sentinel(Float32, 600, N)) => "a batch of 100 voxels needs (16, 100)",
+        (; coeffs = view(sentinel(Float32, 16, N + 1), :, 2:N+1)) => "multiple of 4",
         (; signal = sentinel(Float32, 600, N)) => "CuMatrix{ComplexF32}",         # real for complex
     ]
     for (out, words) in cases
@@ -279,7 +279,7 @@ tier(:T2, "predict: bad outputs are refused before TensorRT runs") do
     end
     @test_throws ArgumentError outputs(e, N; target = :derivatives)
     err = @test_throws ArgumentError predict(e, p; target = :derivatives)
-    @test occursin("target must be :signal_and_derivatives, :signal or :coefficients", sprint(showerror, err.value))
+    @test occursin("target must be :signal_and_derivs, :signal or :coeffs", sprint(showerror, err.value))
 end
 
 tier(:T2, "predict: bad inputs and batch sizes are refused") do
@@ -337,7 +337,7 @@ tier(:T2, "predict: no allocations after warm-up") do
     sa = StructArray((; p.T₁, p.T₂, p.B₁, ρˣ = CuArray(ones(Float32, N)), ρʸ = CuArray(zeros(Float32, N))))
     o = outputs(e, N)
     reordered = (∂T₂ = o.∂T₂, signal = o.signal, ∂T₁ = o.∂T₁)
-    for out in (o, reordered, outputs(e, N; target = :signal), outputs(e, N; target = :coefficients)), q in (p, sa)
+    for out in (o, reordered, outputs(e, N; target = :signal), outputs(e, N; target = :coeffs)), q in (p, sa)
         predict!(out, e, q); predict!(out, e, q)
         synchronize()
         @test (@allocated predict!(out, e, q)) == 0               # host
@@ -361,8 +361,8 @@ tier(:T2, "predict: two tasks share one engine") do
     # Each pair gives the target of each task. With the same target, the two
     # tasks share the buffers of one engine. With different targets, they
     # share only the Engine object.
-    for (targetA, targetB) in ((:signal_and_derivatives, :signal_and_derivatives), (:signal_and_derivatives, :signal),
-                               (:coefficients, :signal))
+    for (targetA, targetB) in ((:signal_and_derivs, :signal_and_derivs), (:signal_and_derivs, :signal),
+                               (:coeffs, :signal))
         refA, refB = predict(e, pA; target = targetA), predict(e, pB; target = targetB)
         synchronize()
         results = Dict{Symbol,Bool}()
@@ -396,7 +396,7 @@ end
 
 tier(:T2, "predict: tf32 reaches the builder of each engine") do
     settings = TensorRT.BuildSettings(; batch = (1, 64, 1000), tf32 = true)
-    e = Engine(; settings.batch, tf32 = true)
+    e = Engine(MODEL; settings.batch, tf32 = true)
     for target in TARGETS
         path = TensorRT.build(e.model.onnx[target]; settings)  # from the cache that Engine filled
         @test TensorRT.read_manifest(dirname(path))["info"]["tf32"] == true
@@ -411,7 +411,7 @@ tier(:T2, "predict: the garbage collector releases an engine that is not closed"
     # Without a reference, the engine (≈ 480 MiB of TensorRT memory) is
     # garbage. The finalizers of its handles must release it.
     function use_and_drop()
-        e = Engine()
+        e = Engine(MODEL)
         predict(e, voxels(8))
         synchronize()
         return CUDACore.free_memory()
@@ -429,7 +429,7 @@ tier(:T2, "predict: the garbage collector releases an engine that is not closed"
 end
 
 tier(:T2, "predict: close") do
-    e = Engine(; batch = (1, 64, 1000))
+    e = Engine(MODEL; batch = (1, 64, 1000))
     p = voxels(8)
     for target in TARGETS
         predict(e, p; target)
@@ -446,7 +446,7 @@ tier(:T2, "predict: close") do
     for target in TARGETS
         @test_throws InvalidStateException predict(e, p; target)
     end
-    @test_throws InvalidStateException predict!(outputs(engine(), 8; target = :coefficients), e, p)
+    @test_throws InvalidStateException predict!(outputs(engine(), 8; target = :coeffs), e, p)
 end
 
 tier(:T2, "predict: close races predict! and close") do
@@ -459,7 +459,7 @@ tier(:T2, "predict: close races predict! and close") do
     p = (T₁ = CuArray(fill(1f0, N)), T₂ = CuArray(fill(0.1f0, N)), B₁ = CuArray(fill(1f0, N)))
     seen = Set{String}()
     for round in 1:10
-        e = Engine(; batch = (1, 64, 1000))
+        e = Engine(Model($(repr(BUNDLE))); batch = (1, 64, 1000))
         out = outputs(e, N; target = NeuralBloch.TARGETS[mod1(round, 3)])
         running = Threads.@spawn try
             while true
