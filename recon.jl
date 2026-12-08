@@ -16,7 +16,7 @@ function load_configs(dir)
 end
 
 "Ask the surrogate-hub for a model that fits `configs`. Return `nothing` if it has none."
-function find_surrogate(configs)
+function get_surrogate(configs)
     # Placeholder until the surrogate-hub exists (#23)
     @warn "The surrogate-hub does not exist yet, so there is no model"
     return nothing
