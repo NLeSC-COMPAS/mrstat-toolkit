@@ -1,7 +1,5 @@
-# Tests each Julia package. NeuralBloch.jl runs tier T0 only (Julia-only tests).
-# Hosted runners have neither a GPU nor TensorRT, so its test suite skips T1–T3
-# by itself and prints why; nothing here selects tiers. T0–T3 run on a GPU
-# machine with TensorRT installed.
+# Tests each Julia package.
+# NeuralBloch.jl runs tier T0 only (Julia-only tests, without GPU or TensorRT).
 name: julia-ci
 
 on:
