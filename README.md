@@ -18,7 +18,8 @@ mrstat-toolkit/
 ├── python/
 │   └── neuralbloch/        # Train and export the surrogate model (PyTorch)
 ├── julia/
-│   └── NeuralBloch.jl/     # Run the exported model on NVIDIA GPUs (TensorRT)
+│   ├── NeuralBloch.jl/     # Run the exported model on NVIDIA GPUs (TensorRT)
+│   └── SurrogateHub.jl/    # Find a trained model for the configs
 ├── external/
 │   └── MRSTAT.jl/          # MR-STAT reconstruction (git submodule)
 ├── pyproject.toml          # uv workspace

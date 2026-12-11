@@ -31,13 +31,15 @@ hooks = [
 [[repos]]
 repo = "https://github.com/fredrikekre/runic-pre-commit"
 rev = "v2.2.0"
-hooks = [{ id = "runic", files = "^recon\\.jl$" }]
+hooks = [{ id = "runic", files = "^(recon\\.jl$|julia/SurrogateHub\\.jl/)" }]
 
 # Formatting of the TOML files, without the files that Julia writes.
 [[repos]]
 repo = "https://github.com/ComPWA/taplo-pre-commit"
 rev = "v0.9.3"
-hooks = [{ id = "taplo-format", exclude = "(Artifacts|golden)\\.toml$" }]
+hooks = [
+  { id = "taplo-format", exclude = "(Artifacts|golden)\\.toml$|/golden_data/" },
+]
 
 # Style of the config files, configured in .yamllint.yaml.
 [[repos]]
